@@ -2,6 +2,7 @@
 title: 'Four Claude models matched the answer key on 100 AI law questions 95.8% of the time from memory and 99.9% with the rule text'
 description: "I asked four Claude models 100 questions on California's SB 53, New York's RAISE Act, the EU AI Act and US chip rules. From memory, 95.8% of their replies matched the answer key. With the rule text in the prompt, 99.9% did, and with web search, 97.7% did on the 82 questions that version finished. Seven questions account for 39 of the 51 misses from memory."
 pubDate: 'Nov 15 2026'
+updatedDate: 'Nov 29 2026'
 heroImage: './claude-ai-law-test.png'
 ---
 
@@ -116,3 +117,5 @@ The prompt asks for "Answer: <letter>" on the first line. Sonnet 5.5 opened 19 o
 ## Code and data
 
 The [analysis folder](https://github.com/MaxGhenis/maxghenis.com/tree/master/analysis/ai-law) holds the questions, the script that computes the key, the checkers' answers, the runner, every reply in full with its search queries and cited links, the analysis script and the pre-registration. The 3,061 calls that returned cost $53.48 at list price.
+
+*Updated November 29, 2026: On November 19, BIS [removed ECCN 4E091 and revised its chip license review policy](https://www.federalregister.gov/d/2026-23529). The questions on the four compute tests and on chip license review ask about the rules as they stood on November 15, when I ran the tests.*
