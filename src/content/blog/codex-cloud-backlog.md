@@ -1,5 +1,5 @@
 ---
-title: "I cataloged 4,064 tasks my laptop didn't need to run and started sending them to Codex cloud"
+title: "I cataloged 4,000 tasks my laptop didn't need to run and started sending them to Codex cloud"
 description: "With Codex resets about to expire and my sessions clogging my laptop's disk, I cataloged 4,064 tasks for Codex cloud and submitted 1,949 by Monday morning."
 pubDate: 'Nov 30 2026'
 heroImage: './codex-cloud-backlog.png'
