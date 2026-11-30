@@ -122,6 +122,8 @@ Reviews after the run found ten questions whose facts leave room for another ans
 | `eccn-3a090-07` | 95.7% (1,137 of 1,188) | 99.9% (1,187 of 1,188) | 95.7% (930 of 972) | 97.8% (634 of 648) | 99.9% (971 of 972) |
 | All ten | 96.5% (1,042 of 1,080) | 99.9% (1,079 of 1,080) | 96.4% (856 of 888) | 98.3% (582 of 592) | 99.9% (887 of 888) |
 
+The blind checks used earlier wording for two of the three checkers. All their submitted letters matched the key. The pre-registration says none of their flags changed an answer. Checker A marked `large-developer-02` as potentially answer-changing. Its note says that treating the parent’s revenue as consolidated would yield B. The final wording says each revenue figure is for that company alone. The ten questions above came from a later review.
+
 Smaller gaps that a later version should close, none of which changes a keyed answer on the natural reading: `eccn-3a090-07` does not say that its figure is for dense matrices; the compute questions do not say that the model trained on no model-generated data, which Technical Note 3 to ECCN 4E091 would count; the frontier-model and large-developer questions for New York ask about definitions and need no New York link.
 
 ## Departures from the pre-registration
