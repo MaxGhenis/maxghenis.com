@@ -6,28 +6,57 @@ import {
   AGGREGATE_TOTAL_MULTIPLE_MIN,
   AGGREGATE_TOTAL_MULTIPLE_2026_MAX,
   AGGREGATE_TOTAL_MULTIPLE_2026_MIN,
+  AI_BENCHMARK_SOURCE,
   AI_2025_MAX_LITERS,
   AI_2025_MIN_LITERS,
   AI_2026_MAX_LITERS,
   AI_2026_MIN_LITERS,
+  BEER_FOOTPRINT_L_PER_L,
+  BOTTLED_WATER_FOOTPRINT_L_PER_L,
   BOTTLED_WATER_GALLONS_2025,
+  SODA_FOOTPRINT_L_PER_L,
   SODA_GALLONS_2025,
+  ALMOND_FOOTPRINT_L_PER_KG,
   ALMOND_FOOTPRINT_L_PER_KG_CALIFORNIA,
   ALMOND_KERNEL_GRAMS,
+  ALMOND_MILK_ALMOND_SHARE,
+  ALMOND_MILK_FOOTPRINT_L_PER_L,
+  ALTMAN_ALMOND_SOURCE,
+  ALTMAN_GALLONS_PER_QUERY,
   ALTMAN_IMPLIED_LITERS_PER_ALMOND,
   ALTMAN_ML_PER_QUERY,
   ALTMAN_QUERIES_PER_ALMOND,
+  CALIFORNIA_ALMOND_DISCOUNT_PCT,
+  COFFEE_FOOTPRINT_L_PER_KG_ROASTED,
+  COFFEE_GRAMS_PER_CUP,
   DEFAULT_SCOPE_ID,
   DEFAULT_WORKLOAD_ID,
+  DRINKS,
+  GALLONS_TO_LITERS,
   GOOGLE_WATER_PER_PROMPT_ML,
   IMPLIED_POPULATION,
+  MILK_FOOTPRINT_L_PER_KG,
+  MILK_FOOTPRINT_L_PER_L,
+  ORANGE_JUICE_FOOTPRINT_L_PER_L,
   PLANT_MILK_BLEND_FOOTPRINT_L_PER_L,
   PN2018_L_PER_L,
   QUERY_SCOPES,
   DEFAULT_SCOPE,
+  OAT_FOOTPRINT_L_PER_KG,
   OAT_GREEN_SHARE,
+  OAT_MILK_FOOTPRINT_L_PER_L,
+  OAT_MILK_OAT_SHARE,
+  POUNDS_TO_KG,
   QUERIES_PER_DAY,
   SCOPED_DRINKS,
+  SPIRITS_LITERS_PER_SERVING,
+  TEA_FOOTPRINT_L_PER_KG,
+  TEA_GRAMS_PER_CUP,
+  UNU_ABOVE_HIGH_PCT,
+  UNU_AI_ELECTRICITY_SHARE,
+  UNU_AI_WATER_2025_LITERS,
+  UNU_DC_ELECTRICITY_WATER_2025_LITERS,
+  WINE_FOOTPRINT_L_PER_L,
   WORKLOAD_TIERS,
   cellKey,
   dailyUseLabel,
@@ -52,6 +81,8 @@ function category(id: string) {
 
 describe('per-query scopes', () => {
   it('on-site scope converts 0.000085 gallons to about 0.32 mL', () => {
+    expect(GALLONS_TO_LITERS).toBeCloseTo(231 * 2.54 ** 3 / 1000, 12);
+    expect(ALTMAN_ML_PER_QUERY).toBeCloseTo(ALTMAN_GALLONS_PER_QUERY * GALLONS_TO_LITERS * 1000, 12);
     expect(ALTMAN_ML_PER_QUERY).toBeCloseTo(0.3218, 3);
   });
 
@@ -59,6 +90,9 @@ describe('per-query scopes', () => {
     const ratio = ALTMAN_ML_PER_QUERY / GOOGLE_WATER_PER_PROMPT_ML;
     expect(ratio).toBeGreaterThan(1);
     expect(ratio).toBeLessThan(1.25);
+    expect(QUERY_SCOPES[0].perQueryMl).toBe(ALTMAN_ML_PER_QUERY);
+    expect(QUERY_SCOPES[0].detail).toContain(`${ALTMAN_GALLONS_PER_QUERY} gallons per query`);
+    expect(QUERY_SCOPES[0].detail).toContain(`within 25% of Google's separately measured ${GOOGLE_WATER_PER_PROMPT_ML} mL`);
   });
 
   it('exposes three scopes spanning two orders of magnitude', () => {
@@ -66,6 +100,9 @@ describe('per-query scopes', () => {
     expect(QUERY_SCOPES[0].perQueryMl).toBeCloseTo(0.322, 2);
     expect(QUERY_SCOPES[1].perQueryMl).toBe(2.0);
     expect(QUERY_SCOPES[2].perQueryMl).toBe(45);
+    expect(QUERY_SCOPES[2].perQueryMl / QUERY_SCOPES[0].perQueryMl).toBeCloseTo(139.86, 2);
+    expect(QUERY_SCOPES[1].detail).toContain(`near ${QUERY_SCOPES[1].perQueryMl} mL`);
+    expect(QUERY_SCOPES[1].detail).toContain('separate estimate for a 1,000-token response is about 6 mL');
   });
 
   it('defaults to the operational scope, the closest boundary to the drinks\' upstream accounting', () => {
@@ -81,7 +118,7 @@ describe('per-query scopes', () => {
     expect(beer.usageByScope.operational).toBe('5 years');
   });
 
-  it('every scope links a working https source', () => {
+  it('every scope has an HTTPS source URL', () => {
     for (const s of QUERY_SCOPES) expect(s.sourceUrl).toMatch(/^https:\/\//);
   });
 });
@@ -98,6 +135,13 @@ describe('workload tiers', () => {
     expect(DEFAULT_WORKLOAD_ID).toBe('query');
   });
 
+  it('describes the token multiplier used for each tier', () => {
+    const [query, reasoning, agentic] = WORKLOAD_TIERS;
+    expect(query.detail).toMatch(/^One short text prompt/);
+    expect(reasoning.detail).toContain(`${reasoning.multiple}× is a Claude mid-range estimate`);
+    expect(agentic.detail).toContain(`about ${agentic.multiple}× the tokens of a chat`);
+  });
+
   it('flags the reasoning multiplier as a Claude estimate, not the agentic one', () => {
     const byId = Object.fromEntries(WORKLOAD_TIERS.map((w) => [w.id, w]));
     expect(byId.reasoning.estimate).toBe(true);
@@ -106,7 +150,7 @@ describe('workload tiers', () => {
     expect(WORKLOAD_TIERS.filter((w) => w.estimate)).toHaveLength(1);
   });
 
-  it('every workload links a working https source', () => {
+  it('every workload has an HTTPS source URL', () => {
     for (const w of WORKLOAD_TIERS) expect(w.sourceUrl).toMatch(/^https:\/\//);
   });
 
@@ -134,6 +178,109 @@ describe('2026 projection', () => {
     const ai2026High = AI_2025_MAX_LITERS * 2.45;
     expect(AGGREGATE_TOTAL_LITERS / ai2026High).toBeGreaterThan(35);
   });
+
+  it('computes the UNU cross-check and its percentage difference', () => {
+    expect(UNU_AI_WATER_2025_LITERS).toBe(UNU_DC_ELECTRICITY_WATER_2025_LITERS * UNU_AI_ELECTRICITY_SHARE);
+    const aboveHigh = (UNU_AI_WATER_2025_LITERS - AI_2025_MAX_LITERS) / AI_2025_MAX_LITERS * 100;
+    expect(UNU_ABOVE_HIGH_PCT).toBe(Math.round(aboveHigh * 10) / 10);
+    expect(UNU_ABOVE_HIGH_PCT).toBe(17.7);
+  });
+});
+
+describe('footprint and serving identities', () => {
+  it('converts the four mass-based beverage footprints at the documented densities', () => {
+    expect(BEER_FOOTPRINT_L_PER_L).toBe(Number((298 * 1.008).toPrecision(3)));
+    expect(WINE_FOOTPRINT_L_PER_L).toBe(Number((869 * 0.99).toPrecision(3)));
+    expect(ORANGE_JUICE_FOOTPRINT_L_PER_L).toBe(Number((1018 * 1.045).toPrecision(3)));
+    expect(MILK_FOOTPRINT_L_PER_L).toBe(Number((MILK_FOOTPRINT_L_PER_KG * 1.03).toPrecision(3)));
+  });
+
+  it('checks the crop component sums against the stated totals', () => {
+    expect(9264 + 3816 + 3015).toBe(ALMOND_FOOTPRINT_L_PER_KG);
+    // Preserve the documented 1 L/kg discrepancy in the transcribed oat figures.
+    expect(2098 + 257 + 182 - OAT_FOOTPRINT_L_PER_KG).toBe(1);
+    expect(OAT_GREEN_SHARE).toBe(2098 / OAT_FOOTPRINT_L_PER_KG);
+  });
+
+  it('converts the soda bottle and weights the plant-milk recipes', () => {
+    expect(SODA_FOOTPRINT_L_PER_L).toBe(169 / 0.5);
+    expect(ALMOND_MILK_FOOTPRINT_L_PER_L).toBe(ALMOND_MILK_ALMOND_SHARE * ALMOND_FOOTPRINT_L_PER_KG);
+    expect(OAT_MILK_FOOTPRINT_L_PER_L).toBe(OAT_MILK_OAT_SHARE * OAT_FOOTPRINT_L_PER_KG);
+  });
+
+  it('matches the labeled US fluid ounces, milliliters, and serving volumes', () => {
+    const mlPerFlOz = GALLONS_TO_LITERS * 1000 / 128;
+    for (const entry of DRINKS) {
+      if (entry.servingMl === undefined) continue;
+      const volume = /^(\d+) oz \/ (\d+) mL$/.exec(entry.serving);
+      if (!volume) throw new Error(`missing volume label for ${entry.id}`);
+      const [, oz, ml] = volume;
+      expect(entry.servingMl).toBe(Number(ml));
+      expect(Math.round(Number(oz) * mlPerFlOz)).toBe(Number(ml));
+    }
+  });
+
+  it.each(Object.entries({
+    beer: BEER_FOOTPRINT_L_PER_L,
+    wine: WINE_FOOTPRINT_L_PER_L,
+    soda: SODA_FOOTPRINT_L_PER_L,
+    'orange-juice': ORANGE_JUICE_FOOTPRINT_L_PER_L,
+    milk: MILK_FOOTPRINT_L_PER_L,
+    'almond-milk': ALMOND_MILK_FOOTPRINT_L_PER_L,
+    'oat-milk': OAT_MILK_FOOTPRINT_L_PER_L,
+    'bottled-water': BOTTLED_WATER_FOOTPRINT_L_PER_L,
+    'tap-water': 1,
+  }))('scales %s to its serving volume', (id, footprint) => {
+    const entry = drink(id);
+    expect(entry.waterLiters * 1000 / footprint).toBeCloseTo(entry.servingMl!, 10);
+    expect(entry.derivation).toContain(`${entry.servingMl} mL`);
+  });
+
+  it.each([
+    ['coffee', COFFEE_FOOTPRINT_L_PER_KG_ROASTED, COFFEE_GRAMS_PER_CUP],
+    ['tea', TEA_FOOTPRINT_L_PER_KG, TEA_GRAMS_PER_CUP],
+  ] as const)('scales %s by the dry mass used per cup', (id, footprint, grams) => {
+    const entry = drink(id);
+    const waterLiters = footprint * grams / 1000;
+    expect(entry.servingMl).toBe(237);
+    expect(entry.waterLiters).toBeCloseTo(waterLiters, 10);
+    expect(entry.derivation).toContain(`${footprint.toLocaleString('en-US')} L per kg`);
+    expect(entry.derivation).toContain(`${grams} g per cup ≈ ${Number(waterLiters.toPrecision(3))} L`);
+  });
+
+  it('prices tea at about a fifth of the water per cup of coffee', () => {
+    const tea = drink('tea');
+    const ratio = tea.waterLiters / drink('coffee').waterLiters;
+    expect(Math.abs(ratio / 0.2 - 1)).toBeLessThan(0.01);
+    expect(tea.scopeNote).toContain('about a fifth of coffee');
+  });
+
+  it('keeps the spirits footprint on its source’s per-serving basis', () => {
+    const spirits = drink('cocktail');
+    expect(spirits.servingMl).toBeUndefined();
+    expect(spirits.servingGrams).toBeUndefined();
+    expect(spirits.waterLiters).toBe(SPIRITS_LITERS_PER_SERVING);
+  });
+});
+
+it('uses well-formed HTTPS URLs with a consistent label for every source', () => {
+  const sources = [
+    ...[...QUERY_SCOPES, ...WORKLOAD_TIERS].map(({ sourceLabel, sourceUrl }) => ({ label: sourceLabel, url: sourceUrl })),
+    ...DRINKS.flatMap((entry) => entry.sources),
+    ...AGGREGATE_CATEGORIES.flatMap((entry) => entry.sources),
+    AI_BENCHMARK_SOURCE,
+    ALTMAN_ALMOND_SOURCE,
+  ];
+  const labelsByUrl = new Map<string, string>();
+  for (const { label, url } of sources) {
+    const parsed = new URL(url);
+    expect(url).toMatch(/^https:\/\/[^/]/);
+    expect(url).not.toMatch(/\s|%(?![0-9a-f]{2})/i);
+    expect(parsed.protocol).toBe('https:');
+    expect(parsed.hostname).toBeTruthy();
+    expect(labelsByUrl.get(parsed.href) ?? label).toBe(label);
+    labelsByUrl.set(parsed.href, label);
+  }
 });
 
 describe('per-drink query equivalents (on-site scope)', () => {
@@ -216,14 +363,26 @@ describe('plant milks and the almond', () => {
   it('the notes are built from the constants they quote', () => {
     expect(OAT_GREEN_SHARE).toBeCloseTo(0.83, 2);
     expect(drink('oat-milk').scopeNote).toContain('83% of the oat footprint');
-    expect(drink('almond-milk').scopeNote).toContain('36% less');
+    const almondMilk = drink('almond-milk');
+    const discount = (ALMOND_FOOTPRINT_L_PER_KG - ALMOND_FOOTPRINT_L_PER_KG_CALIFORNIA) / ALMOND_FOOTPRINT_L_PER_KG * 100;
+    expect(CALIFORNIA_ALMOND_DISCOUNT_PCT).toBe(Math.round(discount * 10) / 10);
+    expect(almondMilk.scopeNote).toContain('36.4% less');
+    expect(almondMilk.waterLiters / drink('almond').waterLiters).toBeCloseTo(3.95, 10);
+    expect(almondMilk.scopeNote).toContain('Just under four almond kernels');
+    expect(0.04 / ALMOND_MILK_ALMOND_SHARE).toBe(2);
+    expect(almondMilk.scopeNote).toContain('a 4% almond milk doubles it');
     expect(PN2018_L_PER_L.oatMilk / (drink('oat-milk').waterLiters / 0.237)).toBeCloseTo(0.19, 2);
+    const oatPct = Math.round(PN2018_L_PER_L.oatMilk / OAT_MILK_FOOTPRINT_L_PER_L * 100);
+    expect(drink('oat-milk').scopeNote).toContain(`${PN2018_L_PER_L.oatMilk} L per L, about ${oatPct}% of this`);
   });
 
   it('one almond is about 19 L: 60,000 / 9,660 / 429 queries across scopes', () => {
     const almond = drink('almond');
     expect(almond.servingMl).toBeUndefined();
     expect(almond.servingGrams).toBe(ALMOND_KERNEL_GRAMS);
+    expect(almond.serving).toBe(`1 kernel / ${ALMOND_KERNEL_GRAMS} g`);
+    expect(almond.waterLiters * 1000).toBeCloseTo(ALMOND_FOOTPRINT_L_PER_KG * almond.servingGrams!, 8);
+    expect(ALMOND_KERNEL_GRAMS).toBe(Number((POUNDS_TO_KG * 1000 / 16 / 23).toFixed(1)));
     expect(almond.waterLiters).toBeCloseTo(19.3, 1);
     expect(roundToSigFigs(almond.queriesByScope.onsite)).toBe(60_000);
     expect(roundToSigFigs(almond.queriesByScope.operational)).toBe(9_660);
@@ -233,10 +392,16 @@ describe('plant milks and the almond', () => {
 
   it("Altman's 38,000 queries per almond implies 12.2 L, within 1% of the California-specific kernel", () => {
     expect(ALTMAN_QUERIES_PER_ALMOND).toBe(38_000);
+    expect(ALTMAN_IMPLIED_LITERS_PER_ALMOND).toBeCloseTo(ALTMAN_QUERIES_PER_ALMOND * ALTMAN_ML_PER_QUERY / 1000, 10);
     expect(ALTMAN_IMPLIED_LITERS_PER_ALMOND).toBeCloseTo(12.23, 2);
     const californiaKernel = ALMOND_FOOTPRINT_L_PER_KG_CALIFORNIA * (ALMOND_KERNEL_GRAMS / 1000);
     expect(californiaKernel).toBeCloseTo(12.29, 2);
     expect(Math.abs(ALTMAN_IMPLIED_LITERS_PER_ALMOND / californiaKernel - 1)).toBeLessThan(0.01);
+    expect(drink('almond').derivation).toContain('≈ 19.3 L;');
+    expect(drink('almond').derivation).toContain('≈ 12.3 L');
+    expect(drink('almond').scopeNote).toContain('38,000 ChatGPT queries');
+    expect(drink('almond').scopeNote).toContain('0.322 mL per query, that implies 12.2 L');
+    expect(drink('almond').scopeNote).toContain('California estimate is 12.3 L, and the global average is 19.3 L');
     // On the same California basis at the default 2 mL scope, an almond is ~6,100 queries.
     expect(roundToSigFigs((californiaKernel * 1000) / 2)).toBe(6_140);
   });
@@ -437,7 +602,7 @@ describe('formatting', () => {
     expect(formatCompact(353.7e6)).toBe('353.7 million');
   });
 
-  it('formats multiple ranges with both ends at the same precision and a true × sign', () => {
+  it('formats each multiple at its display precision and uses a true × sign', () => {
     expect(formatMultipleRange(9.165, 22.42)).toBe('9.2–22×');
     expect(formatMultipleRange(32.7, 80.0)).toBe('33–80×');
     expect(formatMultipleRange(0.116, 0.283)).toBe('0.1–0.3×');
