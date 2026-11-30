@@ -5,10 +5,11 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { glob } from 'glob';
 import { decodeHTMLAttribute } from 'entities';
 import { parse, type DefaultTreeAdapterMap } from 'parse5';
-import { execFileSync } from 'child_process';
+import { execFile } from 'child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
+import { promisify } from 'util';
 
 /**
  * Attribute escaping tests
@@ -62,11 +63,9 @@ const TEXT_AND_URL_ATTRIBUTES = new Set([
 	'srcset',
 ]);
 
-// The browser decodes each attribute value once. If decoding the result again
-// would change it, the value still holds a character reference (`&amp;`,
-// `&#x27;`), so the build escaped it twice. Text about entities, and a URL
-// parameter whose name starts with a legacy entity name (`&copy_id=`), trip
-// this too.
+// A reference left after parsing can indicate double escaping. Compare any
+// match with the source: literal entity text and URLs with query keys such as
+// `copy_id` can yield the same result after a single, correct escape.
 function doubleEscapedAttributes(html: string): string[] {
 	// With scripting on, a browser reads <noscript> content as text; with it
 	// off, as markup. Check both.
@@ -110,9 +109,9 @@ describe('Double-escape scan', () => {
 });
 
 describe('Built pages', () => {
-	it('have no double-escaped attribute values', async () => {
+	it('have no attribute values that look double-escaped', async () => {
 		const distDir = join(process.cwd(), 'dist');
-		const htmlFiles = await glob('**/*.html', { cwd: distDir });
+		const htmlFiles = await glob('**/*.html', { cwd: distDir, dot: true, nodir: true });
 
 		expect(htmlFiles.length).toBeGreaterThan(0);
 
@@ -122,13 +121,14 @@ describe('Built pages', () => {
 			),
 		);
 
-		expect(issues, `Double-escaped attributes:\n  - ${issues.join('\n  - ')}`).toEqual([]);
+		expect(issues, `Possible double escaping (compare with the source):\n  - ${issues.join('\n  - ')}`).toEqual([]);
 	});
 });
 
 describe('Markdown image pipeline', () => {
-	// Each string serves as an image's alt and title text. The build must hand
-	// each one to the browser unchanged.
+	// Backslash-escape punctuation in the literal cases to preserve it in
+	// Markdown. Also exercise source text with ordinary ampersands and entities.
+	const escapeMarkdown = (text: string) => text.replace(/[!-/:-@[-`{-~]/g, '\\$&');
 	const CASES = [
 		"The forecasters' average forecast",
 		'Tom & Jerry',
@@ -138,7 +138,11 @@ describe('Markdown image pipeline', () => {
 		'Café — 50% off; #1 pick 🧪',
 		// Every ASCII punctuation character but the backtick
 		'!"#$%&\'()*+,-./:;<=>?@[\\]^_{|}~',
-	];
+	].map((text) => ({ markdown: escapeMarkdown(text), text }));
+	CASES.push(
+		{ markdown: 'R&D forecast', text: 'R&D forecast' },
+		{ markdown: 'Literal &amp;quot; and &amp;apos;', text: 'Literal &quot; and &apos;' },
+	);
 
 	// In .md files Astro 7.4.5 still escapes a backtick in image text twice, so
 	// the browser gets `&#x60;`: its round trip decodes only quote, apostrophe
@@ -150,15 +154,11 @@ describe('Markdown image pipeline', () => {
 	const BACKTICK = 'Back`tick';
 	const BACKTICK_SOURCES = ['../assets/pixel.svg', '/pixel.svg', 'https://example.com/pixel.svg'];
 
-	// Backslash-escape all ASCII punctuation so Markdown keeps every character
-	// literal: no entity decoding, code spans, or smart quotes
-	const escapeMarkdown = (text: string) => text.replace(/[!-/:-@[-`{-~]/g, '\\$&');
-	const image = (text: string, src: string) =>
-		`![${escapeMarkdown(text)}](${src} "${escapeMarkdown(text)}")`;
+	const image = (markdown: string, src: string) => `![${markdown}](${src} "${markdown}")`;
 
 	const images = [
-		...CASES.map((text) => image(text, '../assets/pixel.svg')),
-		...BACKTICK_SOURCES.map((src) => image(BACKTICK, src)),
+		...CASES.map(({ markdown }) => image(markdown, '../assets/pixel.svg')),
+		...BACKTICK_SOURCES.map((src) => image(escapeMarkdown(BACKTICK), src)),
 		// Backticks that pair into a code span drop out of alt text
 		'![Run `bun test` first](../assets/pixel.svg)',
 	].join('\n\n');
@@ -213,7 +213,7 @@ describe('Markdown image pipeline', () => {
 
 	let root: string;
 
-	beforeAll(() => {
+	beforeAll(async () => {
 		root = realpathSync(mkdtempSync(join(tmpdir(), 'attribute-escaping-')));
 		for (const [file, contents] of Object.entries(FIXTURE)) {
 			mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -221,10 +221,10 @@ describe('Markdown image pipeline', () => {
 		}
 		symlinkSync(join(process.cwd(), 'node_modules'), join(root, 'node_modules'), 'dir');
 
-		execFileSync(
+		await promisify(execFile)(
 			process.execPath,
-			[join(process.cwd(), 'node_modules/astro/bin/astro.mjs'), 'build', '--root', root],
-			{ env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' }, stdio: 'pipe' },
+			[join(process.cwd(), 'node_modules/astro/bin/astro.mjs'), 'build'],
+			{ cwd: root, env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' }, timeout: 115_000 },
 		);
 	}, 120_000);
 
@@ -246,8 +246,10 @@ describe('Markdown image pipeline', () => {
 			});
 
 			for (const name of ['alt', 'title']) {
-				it(`decodes each ${name} to its source text`, () => {
-					expect(imgs.slice(0, CASES.length).map((img) => attribute(img, name))).toEqual(CASES);
+				it(`decodes each ${name} to the intended text`, () => {
+					expect(imgs.slice(0, CASES.length).map((img) => attribute(img, name))).toEqual(
+						CASES.map(({ text }) => text),
+					);
 				});
 
 				// The .md routes pin today's double escape, so this fails once an
