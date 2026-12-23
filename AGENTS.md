@@ -33,6 +33,28 @@ Never commit, delete, or move them. They make local test runs differ from CI
   Local ECONNREFUSED failures without a server are false alarms.
 - The QALY explorer's tests (`src/lib/mackenzie-qaly.test.ts`) assert
   distributional agreement with the Python package, not bit-parity.
+- `tests/attribute-escaping.test.ts` flags text and URL attributes in built
+  pages when a character reference remains after the browser parses the HTML.
+  Compare a flagged value with its source to distinguish double escaping from
+  intentional entity text or URL query keys such as `copy_id`. Double escaping
+  in `alt` can cause a screen reader to read the reference aloud. The scan
+  skips serialized data such as Astro island props. The test also builds a
+  temporary Astro project and checks decoded image alt and title values
+  against their expected text.
+
+## Markdown image alt text
+
+Keep literal backticks out of Markdown image alt and title text in `.md`
+files. Astro 7.4.5 escapes a backtick twice in the images it processes, those
+with relative paths such as `./chart.png`, so `img.alt` holds `&#x60;`.
+Images under `public/` (`/chart.png`), remote images from hosts that the
+`image` config doesn't allow (this site allows none) and `.mdx` files keep
+backticks, and backticks that pair into a code span drop out of alt text. The
+rule still covers every `.md` image, since an image can move from `public/`
+to a relative path, or the config can start allowing its host. The test checks
+each case and verifies that other ASCII punctuation survives when Markdown
+preserves it literally. When an Astro release fixes backticks, the test's
+backtick checks for processed `.md` images start failing. Then drop this rule.
 
 ## Deploys
 
