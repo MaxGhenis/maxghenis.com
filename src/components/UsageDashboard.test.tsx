@@ -516,4 +516,36 @@ describe("UsageDashboard by-model table", () => {
       expect(container.querySelector(".usage-error")).toBeNull();
     });
   }
+
+  const leftOutText = () =>
+    [...container.querySelectorAll(".usage-disclaimer")]
+      .map((p) => p.textContent)
+      .find((text) => text?.includes("leave out")) ?? null;
+
+  it("says how many session files the totals leave out", async () => {
+    const accounting = { codex: { closedFiles: 8432 }, claude: { closedFiles: 36 } };
+    await renderWith({ ...usageData(undefined), accounting });
+    expect(leftOutText()).toBe(
+      "These totals leave out new usage in 8,468 session files that the scripts " +
+        "don't read, so they are too low.",
+    );
+  });
+
+  it("uses singular wording for one left-out file", async () => {
+    await renderWith({ ...usageData(undefined), accounting: { codex: { closedFiles: 1 } } });
+    expect(leftOutText()).toContain("in 1 session file that");
+  });
+
+  for (const [label, accounting] of [
+    ["no accounting", undefined],
+    ["accounting from before the count existed", { codex: { unresolvedFiles: 3 } }],
+    ["nothing left out", { codex: { closedFiles: 0 }, claude: { closedFiles: 0 } }],
+    ["a count that isn't a number", { codex: { closedFiles: "many" } }],
+  ] as const) {
+    it(`says nothing about left-out files with ${label}`, async () => {
+      await renderWith({ ...usageData(undefined), accounting });
+      expect(leftOutText()).toBeNull();
+      expect(container.querySelector(".usage-error")).toBeNull();
+    });
+  }
 });

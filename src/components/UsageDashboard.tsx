@@ -48,6 +48,10 @@ export type UsageData = {
   summary: { week: OriginWindows; month: OriginWindows; lifetime: OriginWindows };
   byModel: ModelRow[];
   pricing?: { note: string; unpriced?: UnpricedModel[] };
+  accounting?: {
+    codex?: { closedFiles?: number };
+    claude?: { closedFiles?: number };
+  };
   leaderboards: {
     tokscale?: Leaderboard;
     straude?: Leaderboard;
@@ -138,6 +142,13 @@ export type ModelTable = {
 
 function modelKey(client: string, model: string): string {
   return `${client}\u0000${model}`;
+}
+
+// Session files that the usage-data scripts leave closed.
+export function closedFileCount(accounting: UsageData["accounting"]): number {
+  return [accounting?.codex?.closedFiles, accounting?.claude?.closedFiles]
+    .filter((n): n is number => Number.isInteger(n) && (n as number) > 0)
+    .reduce((sum, n) => sum + n, 0);
 }
 
 // By-model rows for one origin. Priced rows are those with cost > 0, sorted
@@ -635,6 +646,7 @@ export default function UsageDashboard() {
   const { summary, byModel, leaderboards, generatedAt } = data;
 
   const modelTable = buildModelTable(byModel, data.pricing?.unpriced, origin);
+  const leftOut = closedFileCount(data.accounting);
   const modelTotalCost = modelTable.pricedTotalCost || 1;
 
   const chartDaily =
@@ -670,6 +682,13 @@ export default function UsageDashboard() {
         </a>
         . No message content, file paths, or project names are published.
       </p>
+      {leftOut > 0 && (
+        <p className="usage-disclaimer">
+          These totals leave out new usage in {leftOut.toLocaleString("en-US")}{" "}
+          session {leftOut === 1 ? "file" : "files"} that the scripts don&apos;t
+          read, so they are too low.
+        </p>
+      )}
 
       <div className="chart-controls" style={{ marginTop: "1.25rem" }}>
         <div className="seg-group" role="group" aria-label="Origin">
