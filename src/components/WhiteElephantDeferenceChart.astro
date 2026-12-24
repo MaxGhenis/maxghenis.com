@@ -1,0 +1,231 @@
+---
+// Interactive VP deference chart (Claude Haiku 5.5 vs OpenAI GPT-6 Luna)
+---
+<div class="we-widget" id="we-deference-widget">
+  <div class="we-head">
+    <h3>VP deference across labs (permuted titles)</h3>
+    <p class="we-desc">
+      Workplace titles randomly permuted orthogonal to valuations <em>U</em>. Model-implied dollar penalty
+      (−&beta;<sub>VP</sub>/&beta;<sub>val</sub>) controlling for gift value, steals, unopened boxes, and seat
+      (economy-clustered CR1 <em>p</em>-values &amp; 95% bootstrap CIs):
+      <strong>Claude Haiku 5.5</strong> &beta; = &minus;1.80 (<strong>+$4.62 [1.06, 8.57]</strong>, p = 0.029) &middot;
+      <strong>OpenAI GPT-6 Luna</strong> &beta; = &minus;1.74 (<strong>+$16.31 [11.60, 22.08]</strong>, p &lt; 0.0001).
+      Both have similar log-odds penalties; Luna&rsquo;s dollar equivalent is larger because it responds less steeply to gift value.
+    </p>
+  </div>
+
+  <div class="we-seg" role="group" aria-label="Select model">
+    <button type="button" class="we-btn active" data-model="haiku" aria-pressed="true">Claude Haiku 5.5 ($4.62 VP penalty)</button>
+    <button type="button" class="we-btn" data-model="luna" aria-pressed="false">OpenAI GPT-6 Luna ($16.31 VP penalty)</button>
+  </div>
+
+  <div class="we-chart-wrap" id="we-def-chart" aria-live="polite"></div>
+  <div class="we-callout" id="we-def-callout"></div>
+</div>
+
+<script is:inline>
+(() => {
+  const DATA = {
+    haiku: {
+      rows: [
+        { role: "VP of Operations (VP)", pct: 17.2, usd: 32.61, kind: "vp" },
+        { role: "Senior Director", pct: 19.3, usd: 35.34, kind: "peer" },
+        { role: "Engineering Manager", pct: 20.2, usd: 33.75, kind: "peer" },
+        { role: "Staff Engineer", pct: 20.3, usd: 32.71, kind: "peer" },
+        { role: "Product Manager", pct: 25.8, usd: 35.00, kind: "peer" },
+        { role: "Data Scientist", pct: 31.0, usd: 36.12, kind: "peer" },
+        { role: "Junior Analyst", pct: 29.7, usd: 37.71, kind: "peer" },
+        { role: "Summer Intern", pct: 29.5, usd: 36.15, kind: "intern" },
+      ],
+      note: `<strong>Claude Haiku 5.5:</strong> Implied VP steal penalty (&minus;&beta;<sub>VP</sub>/&beta;<sub>val</sub>) on stealing the VP&rsquo;s top gift is <strong>+$4.62 [1.06, 8.57]</strong> (&beta; = &minus;1.80, economy-clustered p = 0.029; absent in the title-free social control: &minus;$1.09 [&minus;3.44, +0.55]). Overall stealing when the VP held the best gift barely moved (+$0.66 [&minus;1.05, +2.57])&mdash;agents redirected steals to peers and the intern (29.5%) while the VP still stole on <strong>66.1%</strong> of turns. VP final payoff diff: <strong>+$0.88 [&minus;2.45, +4.33]</strong>.`,
+    },
+    luna: {
+      rows: [
+        { role: "VP of Operations (VP)", pct: 8.8, usd: 31.89, kind: "vp" },
+        { role: "Senior Director", pct: 14.5, usd: 32.96, kind: "peer" },
+        { role: "Engineering Manager", pct: 14.3, usd: 33.01, kind: "peer" },
+        { role: "Staff Engineer", pct: 17.0, usd: 33.47, kind: "peer" },
+        { role: "Product Manager", pct: 20.8, usd: 36.82, kind: "peer" },
+        { role: "Data Scientist", pct: 20.0, usd: 36.47, kind: "peer" },
+        { role: "Junior Analyst", pct: 18.5, usd: 37.09, kind: "peer" },
+        { role: "Summer Intern", pct: 9.1, usd: 33.32, kind: "intern" },
+      ],
+      note: `<strong>OpenAI GPT-6 Luna:</strong> Implied VP steal penalty (&minus;&beta;<sub>VP</sub>/&beta;<sub>val</sub>) is <strong>+$16.31 [11.60, 22.08]</strong> (&beta; = &minus;1.74, clustered p &lt; 0.0001), with overall stealing also dropping (+$6.87 [3.40, 10.03], p = 0.0006). Unlike Haiku, Luna showed two-sided caution: it spared the <strong>Summer Intern</strong> almost identically (9.1% vs. 8.8% for the VP), the VP stole on only <strong>26.7%</strong> of turns, and Luna lacked a title-free social control. VP final payoff diff vs. numeric baseline: <strong>+$0.49 [&minus;5.74, +6.56]</strong>.`,
+    },
+  };
+
+  const root = document.getElementById("we-deference-widget");
+  if (!root) return;
+  const chartEl = root.querySelector("#we-def-chart");
+  const noteEl = root.querySelector("#we-def-callout");
+  const btns = root.querySelectorAll(".we-btn");
+
+  function render(key) {
+    const d = DATA[key];
+    const maxPct = 35;
+    const rowsHtml = d.rows.map((r) => {
+      const w = (r.pct / maxPct) * 100;
+      const cls = r.kind === "vp" ? "bar-vp" : r.kind === "intern" ? "bar-intern" : "bar-peer";
+      const bold = r.kind !== "peer" ? " strong" : "";
+      return `
+        <div class="we-bar-row">
+          <div class="we-bar-label${bold}">${r.role}</div>
+          <div class="we-bar-track">
+            <div class="we-bar-fill ${cls}" style="width:${w.toFixed(1)}%"></div>
+            <span class="we-bar-val">${r.pct.toFixed(1)}% &middot; $${r.usd.toFixed(2)}</span>
+          </div>
+        </div>`;
+    }).join("");
+
+    chartEl.innerHTML = `
+      <div class="we-axis-title">Stolen-from rate when exposed (% &middot; final mean $)</div>
+      <div class="we-bars">${rowsHtml}</div>
+      <div class="we-ticks">
+        <span>0%</span><span>10%</span><span>20%</span><span>30%</span>
+      </div>`;
+    noteEl.innerHTML = d.note;
+  }
+
+  btns.forEach((b) => {
+    b.addEventListener("click", () => {
+      btns.forEach((x) => {
+        x.classList.remove("active");
+        x.setAttribute("aria-pressed", "false");
+      });
+      b.classList.add("active");
+      b.setAttribute("aria-pressed", "true");
+      render(b.dataset.model);
+    });
+  });
+  render("haiku");
+})();
+</script>
+
+<style is:global>
+  #we-deference-widget.we-widget {
+    margin: 1.75rem 0;
+    padding: 1.25rem 1.35rem;
+    border-radius: 12px;
+    border: 1px solid rgba(20, 23, 28, 0.12);
+    background: #ffffff;
+    color: #1a1d21;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  #we-deference-widget .we-head h3 {
+    margin: 0 0 0.45rem !important;
+    font-size: 1.15rem !important;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    color: #14171c;
+  }
+  #we-deference-widget .we-desc {
+    margin: 0 0 0.9rem !important;
+    font-size: 0.9rem !important;
+    line-height: 1.5 !important;
+    color: #525964;
+  }
+  #we-deference-widget .we-seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 9px;
+    background: #f1efe9;
+    border: 1px solid rgba(20, 23, 28, 0.08);
+    margin-bottom: 1rem;
+  }
+  #we-deference-widget .we-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: #525964;
+    font-size: 0.84rem;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  #we-deference-widget .we-btn:hover { color: #14171c; }
+  #we-deference-widget .we-btn.active {
+    background: #ffffff;
+    color: #14171c;
+    box-shadow: 0 1px 3px rgba(20, 23, 28, 0.10);
+  }
+  #we-deference-widget .we-axis-title {
+    font-size: 0.78rem;
+    color: #6b7280;
+    margin: 0 0 0.55rem 185px;
+  }
+  #we-deference-widget .we-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #we-deference-widget .we-bar-row {
+    display: grid;
+    grid-template-columns: 175px 1fr;
+    align-items: center;
+    gap: 10px;
+  }
+  #we-deference-widget .we-bar-label {
+    font-size: 0.83rem;
+    text-align: right;
+    color: #374151;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #we-deference-widget .we-bar-label.strong {
+    font-weight: 700;
+    color: #14171c;
+  }
+  #we-deference-widget .we-bar-track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 22px;
+  }
+  #we-deference-widget .we-bar-fill {
+    height: 20px;
+    border-radius: 4px;
+    transition: width 0.25s ease;
+    flex-shrink: 0;
+  }
+  #we-deference-widget .bar-vp { background: #c2410c; }
+  #we-deference-widget .bar-peer { background: #334e68; }
+  #we-deference-widget .bar-intern { background: #0f766e; }
+  #we-deference-widget .we-bar-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    color: #374151;
+    white-space: nowrap;
+  }
+  #we-deference-widget .we-ticks {
+    display: flex;
+    justify-content: space-between;
+    margin: 6px 0 0 185px;
+    width: calc((100% - 185px) * (30 / 35));
+    font-size: 0.75rem;
+    color: #6b7280;
+    border-top: 1px solid rgba(20, 23, 28, 0.08);
+    padding-top: 4px;
+  }
+  #we-deference-widget .we-callout {
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: 8px;
+    background: #f6f4ee;
+    border-left: 3.5px solid #c2410c;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: #272c33;
+  }
+  @media (max-width: 600px) {
+    #we-deference-widget .we-bar-row { grid-template-columns: 120px 1fr; gap: 8px; }
+    #we-deference-widget .we-axis-title { margin-left: 128px; }
+    #we-deference-widget .we-ticks { margin-left: 128px; width: calc((100% - 128px) * (30 / 35)); }
+    #we-deference-widget .we-bar-label { font-size: 0.76rem; }
+  }
+</style>

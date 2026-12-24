@@ -1,0 +1,299 @@
+---
+// Interactive 2013 simulation bug audit chart (N=6, 10,000 runs, seed 2013)
+---
+<div class="we-audit-widget" id="we-audit-widget">
+  <div class="we-a-head">
+    <h3>2013 simulation bug audit (N = 6, 10,000 runs)</h3>
+    <p class="we-a-desc">
+      Toggle between the buggy 2013 port, fixing only the transposed <code>RankMap()</code> bug, fixing both bugs, and Casselman&rsquo;s strict-<code>&gt;</code> rule (with and without Player 1&rsquo;s final turn). Dashed coral lines mark the 2013 buggy values.
+    </p>
+  </div>
+
+  <div class="we-a-controls">
+    <div class="we-a-seg" id="we-a-metric" role="group" aria-label="Select metric">
+      <button type="button" class="we-a-btn active" data-metric="pct_fav" aria-pressed="true">% #1 favorite</button>
+      <button type="button" class="we-a-btn" data-metric="mean_u" aria-pressed="false">Mean utility</button>
+      <button type="button" class="we-a-btn" data-metric="pct_worst" aria-pressed="false">% #6 worst</button>
+    </div>
+    <div class="we-a-seg" id="we-a-scen" role="group" aria-label="Select scenario">
+      <button type="button" class="we-a-btn" data-scen="buggy_2013" aria-pressed="false">2013 buggy</button>
+      <button type="button" class="we-a-btn" data-scen="rank_fixed_2013" aria-pressed="false">Rank fixed only</button>
+      <button type="button" class="we-a-btn active" data-scen="fixed_2013" aria-pressed="true">2013 fixed (naive)</button>
+      <button type="button" class="we-a-btn" data-scen="casselman_std" aria-pressed="false">Casselman (&gt;)</button>
+      <button type="button" class="we-a-btn" data-scen="casselman_p1" aria-pressed="false">Casselman + P1 turn</button>
+    </div>
+  </div>
+
+  <div class="we-a-grid">
+    <div class="we-a-chart" id="we-a-chart" aria-live="polite"></div>
+    <div class="we-a-kpis" id="we-a-kpis"></div>
+  </div>
+  <div class="we-a-callout" id="we-a-callout"></div>
+</div>
+
+<script is:inline>
+(() => {
+  const SCENARIOS = {
+    buggy_2013: {
+      mean_u: 0.5466, surplus_pct: 30.9, p6_fav_pp: 2.05, p6_worst_pp: 0.23,
+      seats: [
+        { seat: 1, mean_u: 0.5104, pct_fav: 18.69, pct_worst: 15.17 },
+        { seat: 2, mean_u: 0.5090, pct_fav: 18.24, pct_worst: 15.74 },
+        { seat: 3, mean_u: 0.5184, pct_fav: 18.18, pct_worst: 15.75 },
+        { seat: 4, mean_u: 0.5396, pct_fav: 17.61, pct_worst: 15.63 },
+        { seat: 5, mean_u: 0.5639, pct_fav: 18.56, pct_worst: 15.34 },
+        { seat: 6, mean_u: 0.6385, pct_fav: 20.31, pct_worst: 15.76 },
+      ],
+      note: "<strong>Both bugs present:</strong> Seat 6 appears only +2.1 pp more likely to get their favorite gift (the 2013 post reported +3.2% with another seed)&mdash;driven by the transposed <code>RankMap()</code> matrix scrambling seat labels.",
+    },
+    rank_fixed_2013: {
+      mean_u: 0.5466, surplus_pct: 30.9, p6_fav_pp: 26.43, p6_worst_pp: -8.16,
+      seats: [
+        { seat: 1, mean_u: 0.5104, pct_fav: 19.91, pct_worst: 15.62 },
+        { seat: 2, mean_u: 0.5090, pct_fav: 19.76, pct_worst: 15.42 },
+        { seat: 3, mean_u: 0.5184, pct_fav: 20.72, pct_worst: 13.39 },
+        { seat: 4, mean_u: 0.5396, pct_fav: 22.31, pct_worst: 10.47 },
+        { seat: 5, mean_u: 0.5639, pct_fav: 27.37, pct_worst: 7.31 },
+        { seat: 6, mean_u: 0.6385, pct_fav: 48.44, pct_worst: 4.28 },
+      ],
+      note: "<strong>Reporting bug fixed, stale steal flags kept:</strong> Fixing <code>RankMap()</code> alone jumps Seat 6&rsquo;s favorite-gift edge from +2.1 pp to +26.4 pp, while stale per-round steal flags still suppress late steals.",
+    },
+    fixed_2013: {
+      mean_u: 0.5505, surplus_pct: 33.6, p6_fav_pp: 50.12, p6_worst_pp: -9.87,
+      seats: [
+        { seat: 1, mean_u: 0.4961, pct_fav: 16.78, pct_worst: 16.22 },
+        { seat: 2, mean_u: 0.4923, pct_fav: 16.22, pct_worst: 16.91 },
+        { seat: 3, mean_u: 0.5097, pct_fav: 18.47, pct_worst: 13.53 },
+        { seat: 4, mean_u: 0.5333, pct_fav: 20.22, pct_worst: 10.52 },
+        { seat: 5, mean_u: 0.5793, pct_fav: 27.67, pct_worst: 6.80 },
+        { seat: 6, mean_u: 0.6923, pct_fav: 69.99, pct_worst: 2.93 },
+      ],
+      note: "<strong>Both bugs fixed (same 2013 naive rule):</strong> Seat 6 lands their #1 favorite gift <strong>70.0%</strong> of the time (<strong>+50.1 pp</strong> vs. Seats 1&ndash;5) and their worst gift only 2.9%.",
+    },
+    casselman_std: {
+      mean_u: 0.5696, surplus_pct: 46.0, p6_fav_pp: 37.81, p6_worst_pp: -10.93,
+      seats: [
+        { seat: 1, mean_u: 0.4972, pct_fav: 16.10, pct_worst: 17.20 },
+        { seat: 2, mean_u: 0.4967, pct_fav: 15.81, pct_worst: 17.45 },
+        { seat: 3, mean_u: 0.5449, pct_fav: 20.43, pct_worst: 9.76 },
+        { seat: 4, mean_u: 0.5445, pct_fav: 16.99, pct_worst: 9.49 },
+        { seat: 5, mean_u: 0.6392, pct_fav: 38.13, pct_worst: 3.18 },
+        { seat: 6, mean_u: 0.6950, pct_fav: 59.30, pct_worst: 0.49 },
+      ],
+      note: "<strong>Casselman strict-<code>&gt;</code> mean rule (no P1 final turn):</strong> Table welfare climbs from 0.5505 to 0.5696 (+46% of optimal surplus), while Seat 6 still keeps a <strong>+37.8 pp</strong> favorite-gift edge.",
+    },
+    casselman_p1: {
+      mean_u: 0.5710, surplus_pct: 46.9, p6_fav_pp: 14.47, p6_worst_pp: -3.22,
+      seats: [
+        { seat: 1, mean_u: 0.7010, pct_fav: 62.12, pct_worst: 0.00 },
+        { seat: 2, mean_u: 0.4700, pct_fav: 12.89, pct_worst: 21.11 },
+        { seat: 3, mean_u: 0.5221, pct_fav: 17.67, pct_worst: 12.51 },
+        { seat: 4, mean_u: 0.5111, pct_fav: 13.74, pct_worst: 13.80 },
+        { seat: 5, mean_u: 0.6088, pct_fav: 34.97, pct_worst: 6.39 },
+        { seat: 6, mean_u: 0.6128, pct_fav: 42.75, pct_worst: 7.54 },
+      ],
+      note: "<strong>Adding Player 1&rsquo;s final turn:</strong> Vaults Seat 1 from near-last to #1 (62.1% favorite gift, 0.0% worst), leaving <strong>Seat 2</strong> as the unluckiest spot at the table.",
+    },
+  };
+
+  const root = document.getElementById("we-audit-widget");
+  if (!root) return;
+  let curMetric = "pct_fav";
+  let curScen = "fixed_2013";
+
+  const chartEl = root.querySelector("#we-a-chart");
+  const kpiEl = root.querySelector("#we-a-kpis");
+  const noteEl = root.querySelector("#we-a-callout");
+
+  function render() {
+    const s = SCENARIOS[curScen];
+    const buggy = SCENARIOS.buggy_2013;
+    const isPct = curMetric !== "mean_u";
+    const yMax = curMetric === "pct_fav" ? 80 : curMetric === "pct_worst" ? 25 : 0.8;
+    const W = 460, H = 225, pad = { t: 24, r: 12, b: 28, l: 42 };
+    const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+    const ticks = curMetric === "pct_fav" ? [0, 20, 40, 60, 80] : curMetric === "pct_worst" ? [0, 5, 10, 15, 20, 25] : [0, 0.2, 0.4, 0.6, 0.8];
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">`;
+    ticks.forEach((tv) => {
+      const y = pad.t + ch - (tv / yMax) * ch;
+      svg += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="rgba(20,23,28,0.08)" stroke-dasharray="3,3" />`;
+      const lbl = isPct ? `${tv}%` : tv.toFixed(1);
+      svg += `<text x="${pad.l - 6}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#6b7280">${lbl}</text>`;
+    });
+
+    const slotW = cw / 6;
+    const barW = slotW * 0.56;
+    s.seats.forEach((st, idx) => {
+      const val = st[curMetric];
+      const bh = Math.max(2, (val / yMax) * ch);
+      const x = pad.l + idx * slotW + (slotW - barW) / 2;
+      const y = pad.t + ch - bh;
+      const isTop = (curScen === "casselman_p1" && st.seat === 1) || (curScen !== "casselman_p1" && st.seat === 6);
+      const fill = isTop ? "#0f766e" : "#334e68";
+      svg += `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="4" fill="${fill}" />`;
+      const lbl = isPct ? `${val.toFixed(1)}%` : val.toFixed(2);
+      svg += `<text x="${x + barW / 2}" y="${y - 5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#14171c">${lbl}</text>`;
+      svg += `<text x="${x + barW / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#525964">Seat ${st.seat}</text>`;
+
+      if (curScen !== "buggy_2013") {
+        const bVal = buggy.seats[idx][curMetric];
+        const by = pad.t + ch - (bVal / yMax) * ch;
+        svg += `<line x1="${x - 3}" y1="${by}" x2="${x + barW + 3}" y2="${by}" stroke="#c2410c" stroke-width="2" stroke-dasharray="3,2" />`;
+      }
+    });
+
+    if (curScen !== "buggy_2013") {
+      svg += `<text x="${pad.l}" y="13" font-size="10" fill="#c2410c">&mdash; Dashed coral marks show 2013 buggy R values</text>`;
+    }
+    svg += `</svg>`;
+    chartEl.innerHTML = svg;
+
+    const sign = s.p6_fav_pp >= 0 ? "+" : "";
+    kpiEl.innerHTML = `
+      <div class="we-a-kpi">
+        <div class="k-lbl">Seat 6 vs. 1&ndash;5 (#1 fav)</div>
+        <div class="k-val teal">${sign}${s.p6_fav_pp.toFixed(1)} pp</div>
+        <div class="k-sub">Worst gift diff: ${s.p6_worst_pp >= 0 ? "+" : ""}${s.p6_worst_pp.toFixed(1)} pp</div>
+      </div>
+      <div class="we-a-kpi">
+        <div class="k-lbl">Overall mean utility</div>
+        <div class="k-val">${s.mean_u.toFixed(4)}</div>
+        <div class="k-sub">Surplus vs. optimal: ${s.surplus_pct.toFixed(1)}%</div>
+      </div>
+      <div class="we-a-kpi">
+        <div class="k-lbl">Seat 1 / Seat 2 mean U</div>
+        <div class="k-val sm">${s.seats[0].mean_u.toFixed(3)} / ${s.seats[1].mean_u.toFixed(3)}</div>
+        <div class="k-sub">Seat 1 #1 fav: ${s.seats[0].pct_fav.toFixed(1)}%</div>
+      </div>`;
+    noteEl.innerHTML = s.note;
+  }
+
+  root.querySelectorAll("#we-a-metric .we-a-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      root.querySelectorAll("#we-a-metric .we-a-btn").forEach((x) => { x.classList.remove("active"); x.setAttribute("aria-pressed", "false"); });
+      b.classList.add("active"); b.setAttribute("aria-pressed", "true");
+      curMetric = b.dataset.metric;
+      render();
+    });
+  });
+  root.querySelectorAll("#we-a-scen .we-a-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      root.querySelectorAll("#we-a-scen .we-a-btn").forEach((x) => { x.classList.remove("active"); x.setAttribute("aria-pressed", "false"); });
+      b.classList.add("active"); b.setAttribute("aria-pressed", "true");
+      curScen = b.dataset.scen;
+      render();
+    });
+  });
+  render();
+})();
+</script>
+
+<style is:global>
+  #we-audit-widget.we-audit-widget {
+    margin: 1.75rem 0;
+    padding: 1.25rem 1.35rem;
+    border-radius: 12px;
+    border: 1px solid rgba(20, 23, 28, 0.12);
+    background: #ffffff;
+    color: #1a1d21;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  #we-audit-widget .we-a-head h3 {
+    margin: 0 0 0.4rem !important;
+    font-size: 1.15rem !important;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    color: #14171c;
+  }
+  #we-audit-widget .we-a-desc {
+    margin: 0 0 0.9rem !important;
+    font-size: 0.9rem !important;
+    line-height: 1.5 !important;
+    color: #525964;
+  }
+  #we-audit-widget .we-a-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+  #we-audit-widget .we-a-seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 9px;
+    background: #f1efe9;
+    border: 1px solid rgba(20, 23, 28, 0.08);
+    width: fit-content;
+  }
+  #we-audit-widget .we-a-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: #525964;
+    font-size: 0.81rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  #we-audit-widget .we-a-btn:hover { color: #14171c; }
+  #we-audit-widget .we-a-btn.active {
+    background: #ffffff;
+    color: #14171c;
+    box-shadow: 0 1px 3px rgba(20, 23, 28, 0.10);
+  }
+  #we-audit-widget .we-a-grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 16px;
+    align-items: center;
+  }
+  #we-audit-widget .we-a-kpis {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #we-audit-widget .we-a-kpi {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #f6f4ee;
+    border: 1px solid rgba(20, 23, 28, 0.07);
+  }
+  #we-audit-widget .we-a-kpi .k-lbl {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #6b7280;
+    font-weight: 650;
+  }
+  #we-audit-widget .we-a-kpi .k-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: #14171c;
+    margin-top: 2px;
+  }
+  #we-audit-widget .we-a-kpi .k-val.teal { color: #0f766e; }
+  #we-audit-widget .we-a-kpi .k-val.sm { font-size: 1.05rem; }
+  #we-audit-widget .we-a-kpi .k-sub {
+    font-size: 0.78rem;
+    color: #525964;
+    margin-top: 2px;
+  }
+  #we-audit-widget .we-a-callout {
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: 8px;
+    background: #f6f4ee;
+    border-left: 3.5px solid #0f766e;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: #272c33;
+  }
+  @media (max-width: 720px) {
+    #we-audit-widget .we-a-grid { grid-template-columns: 1fr; }
+  }
+</style>
