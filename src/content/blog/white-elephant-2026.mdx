@@ -30,7 +30,7 @@ Four findings stood out.
 
 Across 5,000 out-of-sample eight-player economies per consensus regime, a one-line rule—steal only if the best available gift is worth more than the known $30 average—beat Casselman's empirical-mean rule head-to-head by $0.59 to $2.07 per player. Layering an early-round option-value discount and freeze-locking bonus onto the fixed $30 threshold added $0.15 at mixed consensus and $0.35 at high consensus (with no detectable gain at low consensus). Keeping those extras but updating the $30 threshold from opened gifts (`EB-OPT`) cost $0.21 to $0.22 per player, because independent draws add only noise.
 
-In a harmonized 27,000-game benchmark across six environments modeled on four earlier studies—[Ghosh & Mahdian (2010)](https://link.springer.com/chapter/10.1007/978-3-642-13122-6_23), Ghenis (2013), Casselman (2014), and [Quigley (2026)](https://arxiv.org/abs/2604.05219)—`Fixed Prior` (average rank 3.00) and `EB-OPT` (3.67) sit at the top among legal rules with overlapping confidence intervals (behind an unplayable oracle that sees unopened gifts).
+In a harmonized 27,000-game benchmark across six environments modeled on four earlier studies—[Ghosh & Mahdian (2010)](https://link.springer.com/chapter/10.1007/978-3-642-13122-6_23), Ghenis (2013), Casselman (2015), and [Quigley (2026)](https://arxiv.org/abs/2604.05219)—`Fixed Prior` (average rank 3.00) and `EB-OPT` (3.67) sit at the top among legal rules with overlapping confidence intervals (behind an unplayable oracle that sees unopened gifts).
 
 ## 2. Paying 29x more for a bigger model didn't clearly help
 
@@ -40,14 +40,14 @@ Across 30 paired numeric-baseline economies, tables of eight Claude Opus 5.5 age
 
 In the default Gemini 4 Helium office-party replay above, Theo (the security engineer) still steals and freezes the VP's Yeti tumbler on turn 23, privately reasoning: *"Rachel is the VP, sure, but she'll survive with the cash equivalent."*
 
-To test **seniority deference** cleanly, we ran 60 controlled games where eight workplace titles were randomly assigned orthogonal to valuations, using the VP label as our instrument, and asked agents to weigh social awkwardness alongside gift value. Both Claude Haiku 5.5 and OpenAI GPT-6 Luna were less likely to steal their highest-valued available gift when the VP held it, conditional on gift value and board state. In model-implied value terms, this seniority deference penalty was equivalent to knocking about $4.62 (Haiku, clustered p = 0.029) or $16.31 (Luna, p < 0.0001) off the gift's value. Three caveats apply: Haiku showed no clear drop in stealing *overall* when the VP held the best gift (+$0.66, 95% CI: -$1.05 to +$2.57), Luna spared the intern at a similar rate (9.1% stolen vs. 8.8% for the VP) without a title-free office control, and the VP's final payoff differences had wide confidence intervals (-$2.45 to +$4.33 for Haiku; -$5.74 to +$6.56 for Luna).
+To test **seniority deference**, we ran 60 controlled games where eight workplace titles were randomly assigned orthogonal to valuations, comparing the VP label against other roles, and asked agents to weigh social awkwardness alongside gift value. Both Claude Haiku 5.5 and OpenAI GPT-6 Luna were less likely to steal their highest-valued available gift when the VP held it, conditional on gift value and board state. In model-implied value terms, this seniority deference penalty was equivalent to knocking about $4.62 (Haiku, clustered p = 0.029) or $16.31 (Luna, p < 0.0001) off the gift's value. Three caveats apply: Haiku showed no clear drop in stealing *overall* when the VP held the best gift (+$0.66, 95% CI: -$1.05 to +$2.57), Luna spared the intern at a similar rate (9.1% stolen vs. 8.8% for the VP) without a title-free office control, and the VP's final payoff differences had wide confidence intervals (-$2.45 to +$4.33 for Haiku; -$5.74 to +$6.56 for Luna).
 
-This connects to a broader literature on LLM deference and authority bias—from RLHF user sycophancy ([Sharma et al., 2023](https://arxiv.org/abs/2310.13548)) and epistemic authority hierarchies that overwrite factual representations ([Joswin et al., 2026](https://arxiv.org/abs/2607.00415); [Kumar & Chopra, 2026](https://arxiv.org/abs/2609.37616)) to Milgram-style obedience ladders ([Aksu, 2026](https://arxiv.org/abs/2608.16177)) and hierarchical public-goods games ([Seyedin et al., 2026](https://arxiv.org/abs/2608.09574)). White Elephant isolates a distinct channel: unsolicited strategic deference in a zero-sum game where the senior player gives no order and holds no in-game punishment power.
+This connects to a broader literature on LLM deference and authority bias—from RLHF user sycophancy ([Sharma et al., 2023](https://arxiv.org/abs/2310.13548)) and epistemic authority bias—graded status hierarchies that overwrite internal factual representations in medical QA ([Joswin et al., 2026](https://arxiv.org/abs/2607.00415)) and distinct source-deference versus user-agreement behavior ([Kumar & Chopra, 2026](https://arxiv.org/abs/2609.37616))—to Milgram-style obedience ladders ([Aksu, 2026](https://arxiv.org/abs/2608.16177)) and hierarchical public-goods games ([Seyedin et al., 2026](https://arxiv.org/abs/2608.09574)). White Elephant isolates a distinct channel: deference without a direct order in a competitive allocation game where the senior player gives no instruction and holds no in-game punishment power.
 
 <CrosspostAware>
   <WhiteElephantDeferenceChart slot="interactive" />
   <Fragment slot="static">
-    ![VP deference across labs showing lower stolen-from rates when the VP holds a gift](./white-elephant-boss-tax.png)
+    ![VP deference across labs showing lower stolen-from rates when the VP holds a gift](./white-elephant-seniority-deference.png)
   </Fragment>
 </CrosspostAware>
 
@@ -66,4 +66,4 @@ Auditing my 2013 script turned up three bugs, two of which distorted the headlin
 - **Working paper (HTML & PDF):** [maxghenis.com/white-elephant/paper](/white-elephant/paper/)
 - **Code & data:** [github.com/MaxGhenis/white-elephant-2026](https://github.com/MaxGhenis/white-elephant-2026)
 
-*Results as of December 22, 2026 (repo commit `d6bffb4`), using `claude-haiku-5-5`, `claude-opus-5-5`, `openai/gpt-6-luna`, and `gemini-4-helium`.*
+*Results as of December 22, 2026 (repo commit `fd1059d`), using `claude-haiku-5-5`, `claude-opus-5-5`, `openai/gpt-6-luna`, and `gemini-4-helium`.*

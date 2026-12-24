@@ -5,7 +5,7 @@
   <div class="we-head">
     <h3>Seniority deference across labs (permuted titles)</h3>
     <p class="we-desc">
-      Workplace titles randomly permuted orthogonal to valuations <em>U</em>, using the VP title as our instrument for seniority deference. Model-implied dollar penalty
+      Workplace titles randomly permuted orthogonal to valuations <em>U</em>, comparing the VP against other roles. Model-implied dollar penalty
       (−&beta;<sub>VP</sub>/&beta;<sub>val</sub>) controlling for gift value, steals, unopened boxes, and seat
       (economy-clustered CR1 <em>p</em>-values &amp; 95% bootstrap CIs):
       <strong>Claude Haiku 5.5</strong> &beta; = &minus;1.80 (<strong>+$4.62 [1.06, 8.57]</strong>, p = 0.029) &middot;
@@ -37,7 +37,7 @@
         { role: "Junior Analyst", pct: 29.7, usd: 37.71, kind: "peer" },
         { role: "Summer Intern", pct: 29.5, usd: 36.15, kind: "intern" },
       ],
-      note: `<strong>Claude Haiku 5.5:</strong> Implied VP steal penalty (&minus;&beta;<sub>VP</sub>/&beta;<sub>val</sub>) on stealing the VP&rsquo;s top gift is <strong>+$4.62 [1.06, 8.57]</strong> (&beta; = &minus;1.80, economy-clustered p = 0.029; absent in the title-free social control: &minus;$1.09 [&minus;3.44, +0.55]). Overall stealing when the VP held the best gift barely moved (+$0.66 [&minus;1.05, +2.57])&mdash;agents redirected steals to peers and the intern (29.5%) while the VP still stole on <strong>66.1%</strong> of turns. VP final payoff diff: <strong>+$0.88 [&minus;2.45, +4.33]</strong>.`,
+      note: `<strong>Claude Haiku 5.5:</strong> Implied VP steal penalty (&minus;&beta;<sub>VP</sub>/&beta;<sub>val</sub>) on stealing the VP&rsquo;s top gift is <strong>+$4.62 [1.06, 8.57]</strong> (&beta; = &minus;1.80, economy-clustered p = 0.029; absent in the title-free social control: &minus;$1.09 [&minus;3.44, +0.55]). Overall stealing when the VP held the best gift barely moved (+$0.66 [&minus;1.05, +2.57])&mdash;agents redirected steals to peers and the intern (29.5%) while the VP still stole on <strong>66.1%</strong> of turns with a steal available. VP final payoff diff: <strong>+$0.88 [&minus;2.45, +4.33]</strong>.`,
     },
     luna: {
       rows: [
@@ -50,7 +50,7 @@
         { role: "Junior Analyst", pct: 18.5, usd: 37.09, kind: "peer" },
         { role: "Summer Intern", pct: 9.1, usd: 33.32, kind: "intern" },
       ],
-      note: `<strong>OpenAI GPT-6 Luna:</strong> Implied VP steal penalty (&minus;&beta;<sub>VP</sub>/&beta;<sub>val</sub>) is <strong>+$16.31 [11.60, 22.08]</strong> (&beta; = &minus;1.74, clustered p &lt; 0.0001), with overall stealing also dropping (+$6.87 [3.40, 10.03], p = 0.0006). Unlike Haiku, Luna showed two-sided caution: it spared the <strong>Summer Intern</strong> almost identically (9.1% vs. 8.8% for the VP), the VP stole on only <strong>26.7%</strong> of turns, and Luna lacked a title-free social control. VP final payoff diff vs. numeric baseline: <strong>+$0.49 [&minus;5.74, +6.56]</strong>.`,
+      note: `<strong>OpenAI GPT-6 Luna:</strong> Implied VP steal penalty (&minus;&beta;<sub>VP</sub>/&beta;<sub>val</sub>) is <strong>+$16.31 [11.60, 22.08]</strong> (&beta; = &minus;1.74, clustered p &lt; 0.0001), with overall stealing also dropping (+$6.87 [3.40, 10.03], p = 0.0006). Unlike Haiku, Luna showed two-sided caution: it spared the <strong>Summer Intern</strong> almost identically (9.1% vs. 8.8% for the VP), the VP stole on only <strong>26.7%</strong> of turns with a steal available, and Luna lacked a title-free social control. VP final payoff diff vs. numeric baseline: <strong>+$0.49 [&minus;5.74, +6.56]</strong>.`,
     },
   };
 
@@ -71,7 +71,7 @@
         <div class="we-bar-row">
           <div class="we-bar-label${bold}">${r.role}</div>
           <div class="we-bar-track">
-            <div class="we-bar-fill ${cls}" style="width:${w.toFixed(1)}%"></div>
+            <div class="we-bar-lane"><div class="we-bar-fill ${cls}" style="width:${w.toFixed(1)}%"></div></div>
             <span class="we-bar-val">${r.pct.toFixed(1)}% &middot; $${r.usd.toFixed(2)}</span>
           </div>
         </div>`;
@@ -184,29 +184,39 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     min-height: 22px;
+    min-width: 0;
+  }
+  #we-deference-widget .we-bar-lane {
+    flex: 1;
+    min-width: 0;
+    height: 20px;
+    background: rgba(20, 23, 28, 0.04);
+    border-radius: 4px;
+    overflow: hidden;
   }
   #we-deference-widget .we-bar-fill {
-    height: 20px;
+    height: 100%;
     border-radius: 4px;
     transition: width 0.25s ease;
-    flex-shrink: 0;
   }
   #we-deference-widget .bar-vp { background: #c2410c; }
   #we-deference-widget .bar-peer { background: #334e68; }
   #we-deference-widget .bar-intern { background: #0f766e; }
   #we-deference-widget .we-bar-val {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.78rem;
+    font-size: 0.77rem;
     color: #374151;
     white-space: nowrap;
+    width: 112px;
+    flex-shrink: 0;
   }
   #we-deference-widget .we-ticks {
     display: flex;
     justify-content: space-between;
-    margin: 6px 0 0 185px;
-    width: calc((100% - 185px) * (30 / 35));
+    margin: 6px 122px 0 185px;
+    width: calc((100% - 307px) * (30 / 35));
     font-size: 0.75rem;
     color: #6b7280;
     border-top: 1px solid rgba(20, 23, 28, 0.08);
@@ -223,9 +233,10 @@
     color: #272c33;
   }
   @media (max-width: 600px) {
-    #we-deference-widget .we-bar-row { grid-template-columns: 120px 1fr; gap: 8px; }
-    #we-deference-widget .we-axis-title { margin-left: 128px; }
-    #we-deference-widget .we-ticks { margin-left: 128px; width: calc((100% - 128px) * (30 / 35)); }
-    #we-deference-widget .we-bar-label { font-size: 0.76rem; }
+    #we-deference-widget .we-bar-row { grid-template-columns: 108px 1fr; gap: 6px; }
+    #we-deference-widget .we-axis-title { margin-left: 114px; font-size: 0.72rem; }
+    #we-deference-widget .we-bar-val { width: 98px; font-size: 0.71rem; }
+    #we-deference-widget .we-ticks { margin: 6px 108px 0 114px; width: calc((100% - 222px) * (30 / 35)); }
+    #we-deference-widget .we-bar-label { font-size: 0.73rem; }
   }
 </style>
