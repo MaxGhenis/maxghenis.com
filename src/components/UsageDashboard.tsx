@@ -92,6 +92,15 @@ function niceStep125(rawStep: number): number {
   return nice * base;
 }
 
+// Axis ticks from 0 to at least dataMax. Labels are rounded to whole numbers,
+// so a step below 1 would repeat them.
+export function axisTicks(dataMax: number): number[] {
+  const targetTicks = 5;
+  const step = Math.max(1, niceStep125(dataMax / targetTicks));
+  const tickCount = Math.max(1, Math.ceil(dataMax / step));
+  return Array.from({ length: tickCount + 1 }, (_, i) => step * i);
+}
+
 function fmtFullDate(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleDateString("en-US", {
@@ -242,14 +251,12 @@ function StackedBarChart({
   const barGap = Math.max(0, barWidth * 0.1);
   const barW = Math.max(1, barWidth - barGap);
 
-  const targetTicks = 5;
-  const step = niceStep125(dataMax / targetTicks);
-  const yMax = Math.ceil(dataMax / step) * step;
-  const tickCount = Math.round(yMax / step);
-  const ticks = Array.from({ length: tickCount + 1 }, (_, i) => {
-    const val = step * i;
-    return { val, y: paddingTop + chartHeight - (val / yMax) * chartHeight };
-  });
+  const tickValues = axisTicks(dataMax);
+  const yMax = tickValues[tickValues.length - 1];
+  const ticks = tickValues.map((val) => ({
+    val,
+    y: paddingTop + chartHeight - (val / yMax) * chartHeight,
+  }));
 
   const monthLabels: { i: number; label: string }[] = [];
   const seenMonths = new Set<string>();

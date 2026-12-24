@@ -827,7 +827,7 @@ const sourceGroups = ['AI water', 'Workload & growth', 'Drink footprints', 'US v
 				if (numberFrame) cancelAnimationFrame(numberFrame);
 				if (numberTimeout) clearTimeout(numberTimeout);
 				const setFinal = () => {
-					numberEl.textContent = to.toLocaleString();
+					numberEl.textContent = to.toLocaleString('en-US');
 				};
 				if (reduceMotion || document.hidden || from === to) {
 					setFinal();
@@ -838,7 +838,7 @@ const sourceGroups = ['AI water', 'Workload & growth', 'Drink footprints', 'US v
 				function tick(now) {
 					const t = Math.min(1, (now - start) / duration);
 					const eased = 1 - Math.pow(1 - t, 3);
-					numberEl.textContent = Math.round(from + (to - from) * eased).toLocaleString();
+					numberEl.textContent = Math.round(from + (to - from) * eased).toLocaleString('en-US');
 					if (t < 1) numberFrame = requestAnimationFrame(tick);
 				}
 				numberFrame = requestAnimationFrame(tick);
@@ -847,7 +847,7 @@ const sourceGroups = ['AI water', 'Workload & growth', 'Drink footprints', 'US v
 			}
 
 			function renderDots(drops, subDrop) {
-				dotCountEl.textContent = subDrop ? '<1' : drops.toLocaleString();
+				dotCountEl.textContent = subDrop ? '<1' : drops.toLocaleString('en-US');
 				dropsWordEl.textContent = drops === 1 ? 'drop' : 'drops';
 				// The card is hidden on phones; skip the DOM work when nothing can be seen.
 				if (!dotFieldEl.offsetParent) return;
@@ -880,7 +880,7 @@ const sourceGroups = ['AI water', 'Workload & growth', 'Drink footprints', 'US v
 
 				// Range across accounting scopes at the current workload — unit stays consistent.
 				const scopeCounts = clientScopes.map((s) => cellFor(currentDrinkId, s.id, currentWorkloadId).count);
-				rangeEl.textContent = `${Math.min(...scopeCounts).toLocaleString()}–${Math.max(...scopeCounts).toLocaleString()}`;
+				rangeEl.textContent = `${Math.min(...scopeCounts).toLocaleString('en-US')}–${Math.max(...scopeCounts).toLocaleString('en-US')}`;
 				rangeUnitEl.textContent = workload.daily;
 
 				waterEl.textContent = drink.waterLabel;
@@ -905,7 +905,7 @@ const sourceGroups = ['AI water', 'Workload & growth', 'Drink footprints', 'US v
 					renderLinks(aiSourcesEl, [{ label: scope.sourceLabel, url: scope.sourceUrl }], '');
 				}
 				// One sentence for assistive tech, set once per change; the count-up above is aria-hidden.
-				announceEl.textContent = `One ${drink.headline} is about ${cell.count.toLocaleString()} ${workload.unit}, enough water for 30 ${workload.daily} a day for ${cell.usage}.`;
+				announceEl.textContent = `One ${drink.headline} is about ${cell.count.toLocaleString('en-US')} ${workload.unit}, enough water for 30 ${workload.daily} a day for ${cell.usage}.`;
 
 				renderDots(cell.drops, cell.subDrop);
 				dotUnitEl.textContent = workload.daily;

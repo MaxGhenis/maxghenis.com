@@ -311,7 +311,7 @@ export default function QalyExplorer() {
                     color: i === precision ? C.amberDark : C.inkMuted,
                     cursor: "pointer",
                   }}
-                  title={`${pr.n.toLocaleString()} Monte Carlo draws`}
+                  title={`${pr.n.toLocaleString("en-US")} Monte Carlo draws`}
                 >
                   {pr.label}
                 </button>
