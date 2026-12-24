@@ -308,6 +308,18 @@ table {
   font-size: var(--text-sm);
 }
 
+/* Box that astro.config.mjs puts around each table in a post. The box takes
+   over the table's margin, which would otherwise stop collapsing with the
+   text around it. */
+.table-scroll {
+  overflow-x: auto;
+  margin: calc(2 * var(--text-sm)) 0;
+}
+
+.table-scroll > table {
+  margin: 0;
+}
+
 th, td {
   padding: 0.75em 1em;
   border-bottom: 1px solid var(--line);

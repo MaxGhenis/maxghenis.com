@@ -1,9 +1,27 @@
+import { satteri } from '@astrojs/markdown-satteri';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
+
+// Puts each table in a post inside its own box that scrolls sideways, so a wide
+// table can't run past a phone's edge. tabindex lets keyboard users scroll it.
+const tableScroll = {
+  name: 'table-scroll',
+  element: {
+    filter: ['table'],
+    visit(node, ctx) {
+      ctx.wrapNode(node, {
+        type: 'element',
+        tagName: 'div',
+        properties: { className: ['table-scroll'], tabindex: 0 },
+        children: [],
+      });
+    },
+  },
+};
 
 // https://astro.build/config
 export default defineConfig({
@@ -30,6 +48,7 @@ export default defineConfig({
   },
 
   markdown: {
+    processor: satteri({ hastPlugins: [tableScroll] }),
     shikiConfig: {
       theme: 'github-dark',
     },
