@@ -520,20 +520,20 @@ describe("UsageDashboard by-model table", () => {
   const leftOutText = () =>
     [...container.querySelectorAll(".usage-disclaimer")]
       .map((p) => p.textContent)
-      .find((text) => text?.includes("leave out")) ?? null;
+      .find((text) => text?.includes("don't open")) ?? null;
 
-  it("says how many session files the totals leave out", async () => {
+  it("says how many session files the scripts don't open", async () => {
     const accounting = { codex: { closedFiles: 8432 }, claude: { closedFiles: 36 } };
     await renderWith({ ...usageData(undefined), accounting });
     expect(leftOutText()).toBe(
-      "These totals leave out new usage in 8,468 session files that the scripts " +
-        "don't read, so they are too low.",
+      "These totals can be too low: the scripts don't open 8,468 session files, " +
+        "and some of the usage and prompts in them may not be counted.",
     );
   });
 
   it("uses singular wording for one left-out file", async () => {
     await renderWith({ ...usageData(undefined), accounting: { codex: { closedFiles: 1 } } });
-    expect(leftOutText()).toContain("in 1 session file that");
+    expect(leftOutText()).toContain("open 1 session file, and some of the usage and prompts in it may");
   });
 
   for (const [label, accounting] of [

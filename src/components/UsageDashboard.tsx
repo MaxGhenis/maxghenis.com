@@ -667,8 +667,8 @@ export default function UsageDashboard() {
         . Auto-refreshes every 5 minutes. Last updated {fmtRelTime(generatedAt)}.
       </p>
       <p className="usage-disclaimer">
-        Dollar figures are list-price estimates computed from raw per-model
-        token counts at public API rates. Actual out-of-pocket is a fraction of
+        Dollar figures are list-price estimates computed from token counts at
+        public API rates. Actual out-of-pocket is a fraction of
         these numbers because most usage flows through Claude Max and ChatGPT
         Pro flat subscriptions. <strong>Human</strong> = sessions I started or
         delegated; <strong>Automated</strong> = pipelines, evals, and background
@@ -683,10 +683,11 @@ export default function UsageDashboard() {
         . No message content, file paths, or project names are published.
       </p>
       {leftOut > 0 && (
-        <p className="usage-disclaimer">
-          These totals leave out new usage in {leftOut.toLocaleString("en-US")}{" "}
-          session {leftOut === 1 ? "file" : "files"} that the scripts don&apos;t
-          read, so they are too low.
+        <p className="usage-disclaimer" style={{ marginTop: "0.75rem" }}>
+          These totals can be too low: the scripts don&apos;t open{" "}
+          {leftOut.toLocaleString("en-US")} session{" "}
+          {leftOut === 1 ? "file" : "files"}, and some of the usage and prompts
+          in {leftOut === 1 ? "it" : "them"} may not be counted.
         </p>
       )}
 
