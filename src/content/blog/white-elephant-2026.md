@@ -3,6 +3,7 @@ title: "How fair is White Elephant? Revisiting my 2013 simulation with 378 LLM g
 description: "Thirteen years after my original R simulation, I rebuilt it with an interactive browser table, 378 games across Anthropic, OpenAI, and Google models, a 27,000-game cross-study benchmark, and a bug audit of my old code."
 pubDate: 'Dec 24 2026'
 heroImage: './white-elephant-2026.png'
+projectUrl: '/white-elephant/'
 ---
 
 Thirteen years ago today, on Christmas Eve 2013, I published a short R simulation asking [how fair White Elephant is](https://www.r-bloggers.com/2013/12/how-fair-is-white-elephant/). Ben Casselman later cited it as partial inspiration for [the model](https://github.com/BenCasselman/YankeeSwap) behind FiveThirtyEight's Yankee Swap piece.

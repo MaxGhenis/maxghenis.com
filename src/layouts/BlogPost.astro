@@ -40,7 +40,7 @@ const { title, description, pubDate, updatedDate, heroImage, projectUrl } = Astr
 
 				{heroImage && (
 					<div class="hero-image">
-						<Image width={1200} height={630} src={heroImage} alt={title} />
+						<Image width={1200} height={630} densities={[1, 2]} src={heroImage} alt={title} />
 					</div>
 				)}
 
