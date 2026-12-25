@@ -1,26 +1,26 @@
 ---
-// Interactive 2013 simulation bug audit chart (N=6, 10,000 runs, seed 2013)
+// Interactive chart of the 2013 simulation with and without its bugs (N=6, 10,000 runs, seed 2013)
 ---
 <div class="we-audit-widget" id="we-audit-widget">
   <div class="we-a-head">
-    <h3>2013 simulation bug audit (N = 6, 10,000 runs)</h3>
+    <h3>The 2013 simulation, with and without its bugs</h3>
     <p class="we-a-desc">
-      Toggle between the buggy 2013 port, fixing only the transposed <code>RankMap()</code> bug, fixing both bugs, and Casselman&rsquo;s strict-<code>&gt;</code> rule (with and without Player 1&rsquo;s final turn). Dashed coral lines mark the 2013 buggy values.
+      Six players, 10,000 simulated games. Switch between the 2013 code as published, each fix, and Ben Casselman&rsquo;s rule.
     </p>
   </div>
 
   <div class="we-a-controls">
     <div class="we-a-seg" id="we-a-metric" role="group" aria-label="Select metric">
-      <button type="button" class="we-a-btn active" data-metric="pct_fav" aria-pressed="true">% #1 favorite</button>
-      <button type="button" class="we-a-btn" data-metric="mean_u" aria-pressed="false">Mean utility</button>
-      <button type="button" class="we-a-btn" data-metric="pct_worst" aria-pressed="false">% #6 worst</button>
+      <button type="button" class="we-a-btn active" data-metric="pct_fav" aria-pressed="true">Gets favorite gift</button>
+      <button type="button" class="we-a-btn" data-metric="mean_u" aria-pressed="false">Average gift value</button>
+      <button type="button" class="we-a-btn" data-metric="pct_worst" aria-pressed="false">Gets least favorite</button>
     </div>
     <div class="we-a-seg" id="we-a-scen" role="group" aria-label="Select scenario">
-      <button type="button" class="we-a-btn" data-scen="buggy_2013" aria-pressed="false">2013 buggy</button>
-      <button type="button" class="we-a-btn" data-scen="rank_fixed_2013" aria-pressed="false">Rank fixed only</button>
-      <button type="button" class="we-a-btn active" data-scen="fixed_2013" aria-pressed="true">2013 fixed (naive)</button>
-      <button type="button" class="we-a-btn" data-scen="casselman_std" aria-pressed="false">Casselman (&gt;)</button>
-      <button type="button" class="we-a-btn" data-scen="casselman_p1" aria-pressed="false">Casselman + P1 turn</button>
+      <button type="button" class="we-a-btn" data-scen="buggy_2013" aria-pressed="false">2013 code</button>
+      <button type="button" class="we-a-btn" data-scen="rank_fixed_2013" aria-pressed="false">Ranking bug fixed</button>
+      <button type="button" class="we-a-btn active" data-scen="fixed_2013" aria-pressed="true">Both bugs fixed</button>
+      <button type="button" class="we-a-btn" data-scen="casselman_std" aria-pressed="false">Casselman&rsquo;s rule</button>
+      <button type="button" class="we-a-btn" data-scen="casselman_p1" aria-pressed="false">Casselman&rsquo;s rule + last swap for player 1</button>
     </div>
   </div>
 
@@ -44,7 +44,7 @@
         { seat: 5, mean_u: 0.5639, pct_fav: 18.56, pct_worst: 15.34 },
         { seat: 6, mean_u: 0.6385, pct_fav: 20.31, pct_worst: 15.76 },
       ],
-      note: "<strong>Both bugs present:</strong> Seat 6 appears only +2.1 pp more likely to get their favorite gift (the 2013 post reported +3.2% with another seed)&mdash;driven by the transposed <code>RankMap()</code> matrix scrambling seat labels.",
+      note: "With both bugs in place, player 6 looks only 2.1 percentage points more likely than the others to get their favorite gift. The 2013 post reported 3.2%, from a different random seed.",
     },
     rank_fixed_2013: {
       mean_u: 0.5466, surplus_pct: 30.9, p6_fav_pp: 26.43, p6_worst_pp: -8.16,
@@ -56,7 +56,7 @@
         { seat: 5, mean_u: 0.5639, pct_fav: 27.37, pct_worst: 7.31 },
         { seat: 6, mean_u: 0.6385, pct_fav: 48.44, pct_worst: 4.28 },
       ],
-      note: "<strong>Reporting bug fixed, stale steal flags kept:</strong> Fixing <code>RankMap()</code> alone jumps Seat 6&rsquo;s favorite-gift edge from +2.1 pp to +26.4 pp, while stale per-round steal flags still suppress late steals.",
+      note: "One bug matched players with the wrong gift rankings. Fixing it alone raises player 6&rsquo;s favorite-gift edge from 2.1 to 26.4 percentage points.",
     },
     fixed_2013: {
       mean_u: 0.5505, surplus_pct: 33.6, p6_fav_pp: 50.12, p6_worst_pp: -9.87,
@@ -68,7 +68,7 @@
         { seat: 5, mean_u: 0.5793, pct_fav: 27.67, pct_worst: 6.80 },
         { seat: 6, mean_u: 0.6923, pct_fav: 69.99, pct_worst: 2.93 },
       ],
-      note: "<strong>Both bugs fixed (same 2013 naive rule):</strong> Seat 6 lands their #1 favorite gift <strong>70.0%</strong> of the time (<strong>+50.1 pp</strong> vs. Seats 1&ndash;5) and their worst gift only 2.9%.",
+      note: "With the rankings right and players free to steal gifts that changed hands a round earlier, player 6 gets their favorite gift <strong>70.0%</strong> of the time, <strong>50.1 percentage points</strong> more than the others, and their least favorite only 2.9%.",
     },
     casselman_std: {
       mean_u: 0.5696, surplus_pct: 46.0, p6_fav_pp: 37.81, p6_worst_pp: -10.93,
@@ -80,7 +80,7 @@
         { seat: 5, mean_u: 0.6392, pct_fav: 38.13, pct_worst: 3.18 },
         { seat: 6, mean_u: 0.6950, pct_fav: 59.30, pct_worst: 0.49 },
       ],
-      note: "<strong>Casselman strict-<code>&gt;</code> mean rule (no P1 final turn):</strong> Table welfare climbs from 0.5505 to 0.5696 (surplus captured rises from 33.6% to 46.0%), while Seat 6 still keeps a <strong>+37.8 pp</strong> favorite-gift edge.",
+      note: "Under Casselman&rsquo;s rule, the average gift value rises from 0.5505 to 0.5696, and players capture 46.0% of the possible gain instead of 33.6%. Player 6 keeps a favorite-gift edge of <strong>37.8 percentage points</strong>.",
     },
     casselman_p1: {
       mean_u: 0.5710, surplus_pct: 46.9, p6_fav_pp: 14.47, p6_worst_pp: -3.22,
@@ -92,7 +92,7 @@
         { seat: 5, mean_u: 0.6088, pct_fav: 34.97, pct_worst: 6.39 },
         { seat: 6, mean_u: 0.6128, pct_fav: 42.75, pct_worst: 7.54 },
       ],
-      note: "<strong>Adding Player 1&rsquo;s final turn:</strong> Vaults Seat 1 from near-last to #1 (62.1% favorite gift, 0.0% worst), leaving <strong>Seat 2</strong> as the unluckiest spot at the table.",
+      note: "A last swap takes player 1 from near the bottom to first: they get their favorite gift 62.1% of the time and never get their least favorite. <strong>Player 2</strong> now has the worst spot at the table.",
     },
   };
 
@@ -110,7 +110,8 @@
     const buggy = SCENARIOS.buggy_2013;
     const isPct = curMetric !== "mean_u";
     const yMax = curMetric === "pct_fav" ? 80 : curMetric === "pct_worst" ? 25 : 0.8;
-    const W = 460, H = 225, pad = { t: 24, r: 12, b: 28, l: 42 };
+    // Draw at the size shown, so labels keep their size on phones.
+    const W = Math.max(270, chartEl.clientWidth), H = 250, pad = { t: 24, r: 4, b: 42, l: 38 };
     const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
     const ticks = curMetric === "pct_fav" ? [0, 20, 40, 60, 80] : curMetric === "pct_worst" ? [0, 5, 10, 15, 20, 25] : [0, 0.2, 0.4, 0.6, 0.8];
 
@@ -132,38 +133,42 @@
       const isTop = (curScen === "casselman_p1" && st.seat === 1) || (curScen !== "casselman_p1" && st.seat === 6);
       const fill = isTop ? "#0f766e" : "#334e68";
       svg += `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="4" fill="${fill}" />`;
+      let labelY = y - 5;
       if (curScen !== "buggy_2013") {
         const bVal = buggy.seats[idx][curMetric];
         const by = pad.t + ch - (bVal / yMax) * ch;
+        if (by < y && y - by < 18) labelY = by - 5;
         svg += `<line x1="${x - 3}" y1="${by}" x2="${x + barW + 3}" y2="${by}" stroke="#c2410c" stroke-width="2" stroke-dasharray="3,2" />`;
       }
       const lbl = isPct ? `${val.toFixed(1)}%` : val.toFixed(2);
-      svg += `<text x="${x + barW / 2}" y="${y - 5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#14171c" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">${lbl}</text>`;
-      svg += `<text x="${x + barW / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#525964">Seat ${st.seat}</text>`;
+      svg += `<text x="${x + barW / 2}" y="${labelY}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#14171c" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">${lbl}</text>`;
+      svg += `<text x="${x + barW / 2}" y="${H - 25}" text-anchor="middle" font-size="11" fill="#525964">${st.seat}</text>`;
     });
+    svg += `<text x="${pad.l + cw / 2}" y="${H - 7}" text-anchor="middle" font-size="11" fill="#525964">Player</text>`;
 
     if (curScen !== "buggy_2013") {
-      svg += `<text x="${pad.l}" y="13" font-size="10" fill="#c2410c">&mdash; Dashed coral marks show 2013 buggy R values</text>`;
+      svg += `<text x="${pad.l}" y="13" font-size="10.5" fill="#c2410c">Dashed marks show the 2013 code</text>`;
     }
     svg += `</svg>`;
     chartEl.innerHTML = svg;
 
     const sign = s.p6_fav_pp >= 0 ? "+" : "";
+    const minus = (v) => (Math.round(v * 10) / 10).toFixed(1).replace("-", "\u2212");
     kpiEl.innerHTML = `
       <div class="we-a-kpi">
-        <div class="k-lbl">Seat 6 vs. 1&ndash;5 (#1 fav)</div>
-        <div class="k-val teal">${sign}${s.p6_fav_pp.toFixed(1)} pp</div>
-        <div class="k-sub">Worst gift diff: ${s.p6_worst_pp >= 0 ? "+" : ""}${s.p6_worst_pp.toFixed(1)} pp</div>
+        <div class="k-lbl">Player 6&rsquo;s edge</div>
+        <div class="k-val teal">${sign}${minus(s.p6_fav_pp)}</div>
+        <div class="k-sub">percentage points for favorite gift, ${s.p6_worst_pp >= 0 ? "+" : ""}${minus(s.p6_worst_pp)} for least favorite</div>
       </div>
       <div class="we-a-kpi">
-        <div class="k-lbl">Overall mean utility</div>
+        <div class="k-lbl">Average gift value, 0 to 1</div>
         <div class="k-val">${s.mean_u.toFixed(4)}</div>
-        <div class="k-sub">Surplus vs. optimal: ${s.surplus_pct.toFixed(1)}%</div>
+        <div class="k-sub">${s.surplus_pct.toFixed(1)}% of the possible gain over random gifts</div>
       </div>
       <div class="we-a-kpi">
-        <div class="k-lbl">Seat 1 / Seat 2 mean U</div>
+        <div class="k-lbl">Value, players 1 and 2</div>
         <div class="k-val sm">${s.seats[0].mean_u.toFixed(3)} / ${s.seats[1].mean_u.toFixed(3)}</div>
-        <div class="k-sub">Seat 1 #1 fav: ${s.seats[0].pct_fav.toFixed(1)}%</div>
+        <div class="k-sub">Player 1 gets their favorite ${s.seats[0].pct_fav.toFixed(1)}% of the time</div>
       </div>`;
     noteEl.innerHTML = s.note;
   }

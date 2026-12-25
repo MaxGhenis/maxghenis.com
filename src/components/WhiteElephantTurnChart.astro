@@ -1,0 +1,154 @@
+---
+// Average final gift value by turn, neutral prompt with job titles, 30 games per model.
+// Source: MaxGhenis/white-elephant-2026 study_neutral/facts.json, by_seat in "haiku|neutral_titles" and "luna|neutral_titles".
+const series = [
+	{ name: 'Claude Haiku 5.5', key: 'haiku', values: [26.69, 32.46, 32.33, 33.86, 32.89, 35.83, 38.96, 43.39] },
+	{ name: 'GPT-6 Luna', key: 'luna', values: [27.81, 31.03, 31.95, 34.54, 33.94, 35.63, 39.62, 44.13] },
+];
+const usd = (v: number) => `$${v.toFixed(2)}`;
+const lo = 20;
+const hi = 50;
+const ticks = [20, 30, 40, 50];
+
+// Two drawings of the same data, so text keeps its size on phones. CSS shows one at a time.
+const plots = [
+	{ size: 'wide', W: 620, H: 300 },
+	{ size: 'narrow', W: 290, H: 260 },
+].map(({ size, W, H }) => {
+	const pad = { t: 14, r: size === 'wide' ? 46 : 42, b: 44, l: size === 'wide' ? 74 : 68 };
+	const step = (W - pad.l - pad.r) / 7;
+	const x = (i: number) => pad.l + i * step;
+	const y = (v: number) => pad.t + ((hi - v) / (hi - lo)) * (H - pad.t - pad.b);
+	return { size, W, H, pad, step, x, y };
+});
+
+// Both lines rise, so the label above turn 1 moves left and the one below turn 8 moves right to clear them.
+const valueShift = (i: number, k: number) => (i === 0 && k === 1 ? -12 : i === 7 && k === 0 ? 15 : 0);
+
+const label =
+	'Line chart of average final gift value by turn, 1 to 8. ' +
+	series.map((s) => `${s.name}: ${s.values.map(usd).join(', ')}.`).join(' ');
+---
+
+<div class="we-turn">
+	<h3>The last player finishes about $16 ahead of the first</h3>
+	<p class="desc">
+		Average value of the gift each player ends up with, by turn. Neutral prompt, 30 games per model.
+	</p>
+	<div class="legend">
+		{series.map((s) => (
+			<span class="item"><span class:list={['key', s.key]} aria-hidden="true"></span>{s.name}</span>
+		))}
+	</div>
+	{plots.map(({ size, W, H, pad, step, x, y }) => (
+		<svg class={size} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+			{ticks.map((t) => (
+				<g>
+					<line class="grid" x1={pad.l - 36} x2={W - pad.r + 10} y1={y(t)} y2={y(t)} />
+					<text class="tick" x={pad.l - 42} y={y(t) + 4} text-anchor="end">${t}</text>
+				</g>
+			))}
+			{series[0].values.map((_, i) => (
+				<text class="tick" x={x(i)} y={H - pad.b + 19} text-anchor="middle">{i + 1}</text>
+			))}
+			<text class="tick" x={(pad.l + W - pad.r) / 2} y={H - 6} text-anchor="middle">Turn</text>
+			{series.map((s) => (
+				<polyline class:list={['line', s.key]} points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
+			))}
+			{series.map((s) =>
+				s.values.map((v, i) => <circle class:list={['dot', s.key]} cx={x(i)} cy={y(v)} r="4.5" />)
+			)}
+			{series.map((s, k) =>
+				[0, 7].map((i) => (
+					<text class="value" x={x(i) + valueShift(i, k)} y={y(s.values[i]) + (k === 1 ? -11 : 21)} text-anchor="middle">
+						{usd(s.values[i])}
+					</text>
+				))
+			)}
+			{series[0].values.map((_, i) => (
+				<rect class="hit" x={x(i) - step / 2} y={pad.t} width={step} height={H - pad.t - pad.b}>
+					<title>{`Turn ${i + 1}\n${series.map((s) => `${s.name}: ${usd(s.values[i])}`).join('\n')}`}</title>
+				</rect>
+			))}
+		</svg>
+	))}
+</div>
+
+<style>
+	.we-turn {
+		margin: 1.75rem 0;
+		padding: 1.25rem 1.35rem;
+		border-radius: 12px;
+		border: 1px solid rgba(20, 23, 28, 0.12);
+		background: #ffffff;
+		color: #1a1d21;
+		font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	}
+	.we-turn h3 {
+		margin: 0 0 0.4rem;
+		font-size: 1.15rem;
+		font-weight: 750;
+		letter-spacing: -0.015em;
+		color: #14171c;
+	}
+	.we-turn .desc {
+		margin: 0 0 0.9rem;
+		font-size: 0.9rem;
+		line-height: 1.5;
+		color: #525964;
+	}
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 18px;
+		margin-bottom: 0.5rem;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: #272c33;
+	}
+	.item {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+	}
+	.key {
+		width: 16px;
+		height: 3px;
+		border-radius: 2px;
+	}
+	.key.haiku { background: #c2410c; }
+	.key.luna { background: #008a7a; }
+	svg {
+		width: 100%;
+		height: auto;
+	}
+	svg.wide { display: block; }
+	svg.narrow { display: none; }
+	.grid { stroke: rgba(20, 23, 28, 0.1); stroke-width: 1; }
+	.tick { font-size: 12px; fill: #525964; }
+	.line {
+		fill: none;
+		stroke-width: 2;
+		stroke-linejoin: round;
+		stroke-linecap: round;
+	}
+	.line.haiku { stroke: #c2410c; }
+	.line.luna { stroke: #008a7a; }
+	.dot { stroke: #ffffff; stroke-width: 2; paint-order: stroke; }
+	.dot.haiku { fill: #c2410c; }
+	.dot.luna { fill: #008a7a; }
+	.value {
+		font-size: 13px;
+		font-weight: 700;
+		fill: #14171c;
+		paint-order: stroke;
+		stroke: #ffffff;
+		stroke-width: 4;
+		stroke-linejoin: round;
+	}
+	.hit { fill: transparent; }
+	@media (max-width: 560px) {
+		svg.wide { display: none; }
+		svg.narrow { display: block; }
+	}
+</style>

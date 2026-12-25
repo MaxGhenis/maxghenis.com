@@ -1,0 +1,134 @@
+---
+// Share of 300 decisions per bar in which the player took the best available gift, by who held it.
+// Source: MaxGhenis/white-elephant-2026 study_neutral/results.json, swap.<model>.<prompt>.steal_best_rate (the social prompt's key there is "original").
+const holders = ['VP', 'Mid-level colleague', 'Summer intern'];
+const panels = [
+	{
+		title: 'Neutral prompt',
+		models: [
+			{ name: 'Claude Haiku 5.5', key: 'haiku', pct: [99.7, 99.7, 100] },
+			{ name: 'GPT-6 Luna', key: 'luna', pct: [99.3, 98.3, 98.7] },
+		],
+	},
+	{
+		title: 'Social prompt',
+		models: [
+			{ name: 'Claude Haiku 5.5', key: 'haiku', pct: [64.3, 90, 90.7] },
+			{ name: 'GPT-6 Luna', key: 'luna', pct: [22.3, 64.7, 34.7] },
+		],
+	},
+];
+---
+
+<div class="we-title">
+	<h3>How often players took the best gift, by who held it</h3>
+	<p class="desc">300 decisions, asked once for each holder.</p>
+	<div class="panels">
+		{panels.map((p) => (
+			<section>
+				<h4>{p.title}</h4>
+				{p.models.map((m) => (
+					<div class="model">
+						<div class="name"><span class:list={['key', m.key]} aria-hidden="true"></span>{m.name}</div>
+						{holders.map((h, i) => (
+							<div class="row">
+								<span class="holder">{h}</span>
+								<span class="lane" aria-hidden="true">
+									<span class:list={['bar', m.key]} style={`width:${m.pct[i]}%`}></span>
+								</span>
+								<span class="pct">{m.pct[i].toFixed(1)}%</span>
+							</div>
+						))}
+					</div>
+				))}
+			</section>
+		))}
+	</div>
+</div>
+
+<style>
+	.we-title {
+		margin: 1.75rem 0;
+		padding: 1.25rem 1.35rem;
+		border-radius: 12px;
+		border: 1px solid rgba(20, 23, 28, 0.12);
+		background: #ffffff;
+		color: #1a1d21;
+		font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	}
+	.we-title h3 {
+		margin: 0 0 0.4rem;
+		font-size: 1.15rem;
+		font-weight: 750;
+		letter-spacing: -0.015em;
+		color: #14171c;
+	}
+	.we-title .desc {
+		margin: 0 0 1rem;
+		font-size: 0.9rem;
+		line-height: 1.5;
+		color: #525964;
+	}
+	.panels {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 28px;
+	}
+	.we-title h4 {
+		margin: 0 0 0.7rem;
+		padding-bottom: 0.4rem;
+		border-bottom: 1px solid rgba(20, 23, 28, 0.12);
+		font-family: inherit;
+		font-size: 0.95rem;
+		font-weight: 700;
+		letter-spacing: 0;
+		color: #14171c;
+	}
+	.model + .model { margin-top: 1rem; }
+	.name {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		margin-bottom: 0.3rem;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: #272c33;
+	}
+	.key {
+		width: 10px;
+		height: 10px;
+		border-radius: 3px;
+	}
+	.row {
+		display: grid;
+		grid-template-columns: 8.1rem minmax(0, 1fr) 3.4rem;
+		align-items: center;
+		gap: 8px;
+		min-height: 24px;
+		font-size: 0.82rem;
+		line-height: 1.3;
+	}
+	.holder { color: #525964; }
+	.lane {
+		display: block;
+		height: 14px;
+		border-radius: 0 4px 4px 0;
+		background: rgba(20, 23, 28, 0.05);
+	}
+	.bar {
+		display: block;
+		height: 100%;
+		border-radius: 0 4px 4px 0;
+	}
+	.key.haiku, .bar.haiku { background: #c2410c; }
+	.key.luna, .bar.luna { background: #008a7a; }
+	.pct {
+		text-align: right;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+		color: #14171c;
+	}
+	@media (max-width: 680px) {
+		.panels { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+	}
+</style>

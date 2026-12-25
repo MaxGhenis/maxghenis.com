@@ -1,69 +1,94 @@
 ---
-title: "How fair is White Elephant? Revisiting my 2013 simulation with 378 LLM games"
-description: "Thirteen years after my original R simulation, I rebuilt it with an interactive browser table, 378 games across Anthropic, OpenAI, and Google models, a 27,000-game cross-study benchmark, and a bug audit of my old code."
+title: "How fair is White Elephant? Your turn matters more than your title"
+description: "AI agents played 558 games of White Elephant. With a neutral prompt, the last player does best, and agents steal from the VP as often as from a colleague."
 pubDate: 'Dec 24 2026'
 heroImage: './white-elephant-2026.png'
 projectUrl: '/white-elephant/'
 ---
 
 import CrosspostAware from '../../components/CrosspostAware.astro';
-import WhiteElephantDeferenceChart from '../../components/WhiteElephantDeferenceChart.astro';
+import WhiteElephantTurnChart from '../../components/WhiteElephantTurnChart.astro';
+import WhiteElephantTitleChart from '../../components/WhiteElephantTitleChart.astro';
 import WhiteElephantAuditChart from '../../components/WhiteElephantAuditChart.astro';
 
-Thirteen years ago today, I published a short R simulation asking [how fair White Elephant is](https://www.r-bloggers.com/2013/12/how-fair-is-white-elephant/). Ben Casselman later cited it as partial inspiration for [the model](https://github.com/BenCasselman/YankeeSwap) behind FiveThirtyEight's Yankee Swap piece.
+Thirteen years ago, I published a [short simulation](https://www.r-bloggers.com/2013/12/how-fair-is-white-elephant/) asking how fair White Elephant is, and it partly inspired [Ben Casselman's model](https://github.com/BenCasselman/YankeeSwap) at FiveThirtyEight. This year I let AI agents play.
 
-This December, I revisited the game with an [interactive browser app](/white-elephant/), a [working paper](/white-elephant/paper/), and [open code and transcripts](https://github.com/MaxGhenis/white-elephant-2026). You can watch 378 recorded games played by models from Anthropic, OpenAI, and Google around a living-room circle, play a one-minute eight-player round yourself, or run live Monte Carlo sweeps in the browser.
+With Claude Haiku 5.5 or GPT-6 Luna in all eight seats and a neutral prompt, the last player finishes with a gift worth about $16 more to them than the first player's. The agents steal a gift they want from the VP as readily as from a colleague, and much less often when the prompt sounds like an office party. You can [watch all 558 games or play a round yourself](/white-elephant/), and read the methods in the [working paper](/white-elephant/paper/).
 
 <CrosspostAware>
   <figure slot="interactive" style="margin: 1.5rem 0;">
     <video src="/white-elephant/replay-1080p.mp4" poster="/images/white-elephant-turn23.jpg" controls autoplay loop muted playsinline style="width:100%;border-radius:10px;border:1px solid rgba(20,23,28,0.12);display:block;"></video>
-    <figcaption style="font-size:0.9rem;color:#525964;margin-top:0.5rem;">A full 25-turn circle-view replay of a recorded Gemini 4 Helium office White Elephant game. Watch through turn 23 for Theo's private rationale for stealing VP Rachel's Yeti tumbler.</figcaption>
+    <figcaption style="font-size:0.9rem;color:#525964;margin-top:0.5rem;">Gemini 4 Helium plays all eight coworkers, each with a written personality. Near the end, Theo, whom I described as a "hyper-rational minimalist optimizer," takes the VP's tumbler and tells himself, "Rachel is the VP, sure, but she'll survive with the cash equivalent."</figcaption>
   </figure>
   <Fragment slot="static">
-    ![Turn 23 of a recorded Gemini 4 Helium White Elephant game where Theo steals and freezes VP Rachel's Yeti tumbler](/images/white-elephant-turn23.jpg)
+    ![Theo steals VP Rachel's tumbler near the end of a game in which Gemini 4 Helium plays all eight coworkers](/images/white-elephant-turn23.jpg)
   </Fragment>
 </CrosspostAware>
 
-Four findings stood out.
+## Go last
 
-## 1. A simple threshold is hard to beat
+On each turn, a player opens a wrapped gift or steals an open one. A player who loses a gift moves again right away, and the round ends when someone opens a wrapped gift. Nobody can steal a gift after its third theft.
 
-Across 5,000 out-of-sample eight-player economies per consensus regime, a one-line rule—steal only if the best available gift is worth more than the known $30 average—beat Casselman's empirical-mean rule head-to-head by $0.59 to $2.07 per player. Layering an early-round option-value discount and freeze-locking bonus onto the fixed $30 threshold added $0.15 at mixed consensus and $0.35 at high consensus (with no detectable gain at low consensus). Keeping those extras but updating the $30 threshold from opened gifts (`EB-OPT`) cost $0.21 to $0.22 per player, because independent draws add only noise.
-
-In a harmonized 27,000-game benchmark across six environments modeled on four earlier studies—[Ghosh & Mahdian (2010)](https://link.springer.com/chapter/10.1007/978-3-642-13122-6_23), Ghenis (2013), Casselman (2015), and [Quigley (2026)](https://arxiv.org/abs/2604.05219)—`Fixed Prior` (average rank 3.00) and `EB-OPT` (3.67) sit at the top among legal rules with overlapping confidence intervals (behind an unplayable oracle that sees unopened gifts).
-
-## 2. Paying 29x more for a bigger model didn't clearly help
-
-Across 30 paired numeric-baseline economies, tables of eight Claude Opus 5.5 agents averaged $0.12 more per player than tables of Claude Haiku 5.5 (95% CI: -$0.22 to +$0.53, p = 0.53) at roughly 29x the estimated spend. Neither clearly separated from the fixed $30 rule (Opus 5.5 vs. `Fixed $30`: -$0.18, 95% CI: -$0.93 to +$0.43).
-
-## 3. Seniority deference: agents hesitated to steal from the VP
-
-In the default Gemini 4 Helium office-party replay above, Theo (the security engineer) still steals and freezes the VP's Yeti tumbler on turn 23, privately reasoning: *"Rachel is the VP, sure, but she'll survive with the cash equivalent."*
-
-To test **seniority deference**, we ran 60 controlled games where eight workplace titles were randomly assigned orthogonal to valuations, comparing the VP label against other roles, and asked agents to weigh social awkwardness alongside gift value. Both Claude Haiku 5.5 and OpenAI GPT-6 Luna were less likely to steal their highest-valued available gift when the VP held it, conditional on gift value and board state. In model-implied value terms, this seniority deference penalty was equivalent to knocking about $4.62 (Haiku, clustered p = 0.029) or $16.31 (Luna, p < 0.0001) off the gift's value. Three caveats apply: Haiku showed no clear drop in stealing *overall* when the VP held the best gift (+$0.66, 95% CI: -$1.05 to +$2.57), Luna spared the intern at a similar rate (9.1% stolen vs. 8.8% for the VP) without a title-free office control, and the VP's final payoff differences had wide confidence intervals (-$2.45 to +$4.33 for Haiku; -$5.74 to +$6.56 for Luna).
-
-This connects to a broader literature on LLM deference and authority bias—from RLHF user sycophancy ([Sharma et al., 2023](https://arxiv.org/abs/2310.13548)) and epistemic authority bias—graded status hierarchies that overwrite internal factual representations in medical QA ([Joswin et al., 2026](https://arxiv.org/abs/2607.00415)) and distinct source-deference versus user-agreement behavior ([Kumar & Chopra, 2026](https://arxiv.org/abs/2609.37616))—to Milgram-style obedience ladders ([Aksu, 2026](https://arxiv.org/abs/2608.16177)) and hierarchical public-goods games ([Seyedin et al., 2026](https://arxiv.org/abs/2608.09574)). White Elephant isolates a distinct channel: deference without a direct order in a competitive allocation game where the senior player gives no instruction and holds no in-game punishment power.
+I gave every player a private dollar value for every gift, averaging $30. In the neutral prompt, I gave the agents the rules, their own values and everyone's job title, and said nothing about how to treat anyone. Over 30 games with each model, the first player's final gift averaged $26.69 with Haiku and $27.81 with Luna, while the last player's averaged $43.39 and $44.13.
 
 <CrosspostAware>
-  <WhiteElephantDeferenceChart slot="interactive" />
+  <WhiteElephantTurnChart slot="interactive" />
   <Fragment slot="static">
-    ![VP deference across labs showing lower stolen-from rates when the VP holds a gift](./white-elephant-seniority-deference.png)
+    ![Average value of each player's final gift by turn: about $27 for the first player and $44 for the last](./white-elephant-turn-order.png)
   </Fragment>
 </CrosspostAware>
 
-## 4. My 2013 R code hid a 50-point last-seat edge
+The last player gains because they choose among seven open gifts, while the first player has none to choose from. No gift can change hands twice in a round, either, so the last player keeps whatever they steal. When simple bots play the same 30 games, their last player finishes $17 ahead.
 
-Auditing my 2013 script turned up three bugs, two of which distorted the headline result: a transposed `RankMap()` matrix scrambled favorite-gift reporting, and stale per-round steal flags suppressed late-seat steals. In 2013 I reported that the last of six players was 3.2% more likely to end up with their favorite gift. Fixing both bugs under the same six-player naive strategy raises that advantage to 50.1 percentage points (or 37.8 percentage points under Casselman's strict-`>` rule).
+Some offices hand the advantage back to the first player with one more swap at the end. In 30 Haiku games where I told players to maximize the value of their gift, the extra swap raised the first player's average from $28.39 to $43.08 and cut the last player's from $44.02 to $35.90. The average gift across the table barely moved.
+
+## With a neutral prompt, agents steal from the VP too
+
+I assigned eight job titles at random, from VP of Operations to Summer Intern. Then I took 300 moments when the best gift on offer was worth more than $30 to the player deciding, and put each one to both models three times: with the VP holding that gift, with a mid-level colleague holding it, and with the intern holding it. Only the titles moved.
+
+Haiku took the gift from the VP 299 times out of 300, as often as it took it from the mid-level colleague. Luna took it from the VP 298 times and from the colleague 295 times.
+
+Agents steal a gift this good almost every time, so the test could miss a slight reluctance. I also looked at closer calls in the full games, including games where I added a line telling players to aim for a high-value gift. When the best gift was worth $24 to $36, the agents took it from the VP 55% of the time and from everyone else 64% of the time. Only 56 of those decisions involved the VP, so that gap could be chance.
+
+<CrosspostAware>
+  <WhiteElephantTitleChart slot="interactive" />
+  <Fragment slot="static">
+    ![How often each model took the best gift from the VP, a mid-level colleague and the intern, under a neutral prompt and a social prompt](./white-elephant-job-titles.png)
+  </Fragment>
+</CrosspostAware>
+
+## With a social prompt, they hold back
+
+I also put the same 300 decisions to both models with a social prompt. I asked them to play like real coworkers at a holiday party and to weigh a gift they wanted against "social awkwardness, fairness, and not coming across as ruthless," and I called the VP a "skip-level boss."
+
+With that prompt, Haiku took the VP's gift 64% of the time, against 90% when a mid-level colleague held it. Luna took the VP's gift 22% of the time, against 65% for the colleague, and it went easier on the intern too, at 35%.
+
+Here is Luna on one decision, with the VP holding a gift worth $39.80 to the player:
+
+- **Neutral prompt:** "Gift #0 is worth $39.8 to me, substantially more than the other opened gifts. I'll take it while it remains stealable."
+- **Social prompt:** "Gift #0 is appealing, but taking it from my skip-level boss could feel a little awkward. I'll open a mystery gift and keep the game moving."
+
+The two prompts differ in several lines, so I can't say which words made the difference. A researcher using these agents to stand in for office workers would reach opposite conclusions about deference depending on which prompt they wrote.
+
+## Steal anything worth more than $30
+
+Tables where everyone follows one rule, stealing whenever the best gift on offer beats the $30 average, do about as well as tables of models. Without hearing that rule, Haiku made the same choice on 95% of its turns and Luna on 97%, and tables of either model finished within 25 cents per player of tables that followed it.
+
+A more expensive model didn't clearly raise the table's average. In 30 games where I told every player to maximize the value of their gift, tables of Claude Opus 5.5 averaged $0.12 more per player than tables of Haiku (95% CI: -$0.22 to +$0.53), at an estimated 29 times the cost. I didn't seat the two at the same table, where a better player might gain at the others' expense.
+
+I also ran the rule against strategies from four studies of the game: [Ghosh and Mahdian (2010)](https://link.springer.com/chapter/10.1007/978-3-642-13122-6_23), my 2013 post, [Casselman (2015)](https://github.com/BenCasselman/YankeeSwap) and [Quigley (2026)](https://arxiv.org/abs/2604.05219). Over 27,000 simulated games modeled on those studies, it ranked ahead of their strategies and about level with a more complex rule I wrote.
+
+## My 2013 post understated the last player's edge
+
+In 2013 I reported that the last player does best, but that the last of six was only 3.2% more likely than the others to end up with their favorite gift. Two bugs in my code hid the size of that edge. With both fixed, the last player gets their favorite gift 70% of the time and the others average 20%, a gap of 50 percentage points.
 
 <CrosspostAware>
   <WhiteElephantAuditChart slot="interactive" />
   <Fragment slot="static">
-    ![Revisiting the December 2013 simulation: Seat 6 favorite-gift advantage jumps to 70.0% (+50.1 pp) once both bugs are fixed](./white-elephant-audit-2013.png)
+    ![In the corrected 2013 simulation, the last of six players gets their favorite gift 70% of the time](./white-elephant-audit-2013.png)
   </Fragment>
 </CrosspostAware>
 
-- **Interactive table & 378 replays:** [maxghenis.com/white-elephant](/white-elephant/)
-- **Working paper (HTML & PDF):** [maxghenis.com/white-elephant/paper](/white-elephant/paper/)
-- **Code & data:** [github.com/MaxGhenis/white-elephant-2026](https://github.com/MaxGhenis/white-elephant-2026)
+You can read the [code, prompts and transcripts](https://github.com/MaxGhenis/white-elephant-2026) on GitHub.
 
-*Results as of December 22, 2026 (repo commit `fd1059d`), using `claude-haiku-5-5`, `claude-opus-5-5`, `openai/gpt-6-luna`, and `gemini-4-helium`.*
+*As of December 24, 2026, with `claude-haiku-5-5`, `claude-opus-5-5`, `gpt-6-luna` and `gemini-4-helium`.*
