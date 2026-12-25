@@ -1,6 +1,6 @@
 ---
 title: "How fair is White Elephant? Your turn matters more than your title"
-description: "AI agents played 558 games of White Elephant. The last player does best, the VP gets no special treatment, and a one-line rule matches the models."
+description: "In 558 games between AI agents, going last pays off, agents with a neutral prompt steal from the VP as often as from a colleague, and a one-line rule keeps up with the models."
 pubDate: 'Dec 24 2026'
 heroImage: './white-elephant-2026.png'
 projectUrl: '/white-elephant/'
@@ -13,21 +13,23 @@ import WhiteElephantAuditChart from '../../components/WhiteElephantAuditChart.as
 
 Thirteen years ago, I published a [short simulation](https://www.r-bloggers.com/2013/12/how-fair-is-white-elephant/) asking how fair White Elephant is, and it partly inspired [Ben Casselman's model](https://github.com/BenCasselman/YankeeSwap) at FiveThirtyEight. This year I let AI agents play.
 
-With Claude Haiku 5.5 or GPT-6 Luna in all eight seats, the last player finishes with a gift worth about $16 more to them than the first player's. The agents take the VP's gift as readily as anyone else's, unless I tell them to weigh social awkwardness. You can [watch all 558 games or play a round yourself](/white-elephant/), and read the methods in the [working paper](/white-elephant/paper/).
+With Claude Haiku 5.5 or GPT-6 Luna in all eight seats and a neutral prompt, the last player finishes with a gift worth about $16 more to them than the first player's. The agents steal a gift they want from the VP as readily as from a colleague, and much less often when the prompt sounds like an office party. You can [watch all 558 games or play a round yourself](/white-elephant/), and read the methods in the [working paper](/white-elephant/paper/).
 
 <CrosspostAware>
   <figure slot="interactive" style="margin: 1.5rem 0;">
     <video src="/white-elephant/replay-1080p.mp4" poster="/images/white-elephant-turn23.jpg" controls autoplay loop muted playsinline style="width:100%;border-radius:10px;border:1px solid rgba(20,23,28,0.12);display:block;"></video>
-    <figcaption style="font-size:0.9rem;color:#525964;margin-top:0.5rem;">Gemini 4 Helium plays all eight coworkers, with a prompt that asks them to weigh social awkwardness. On turn 23, Theo takes the VP's tumbler anyway and tells himself, "Rachel is the VP, sure, but she'll survive with the cash equivalent."</figcaption>
+    <figcaption style="font-size:0.9rem;color:#525964;margin-top:0.5rem;">Gemini 4 Helium plays all eight coworkers, each with a written personality. Near the end, Theo, whom I described as a "hyper-rational minimalist optimizer," takes the VP's tumbler and tells himself, "Rachel is the VP, sure, but she'll survive with the cash equivalent."</figcaption>
   </figure>
   <Fragment slot="static">
-    ![Theo steals VP Rachel's tumbler on turn 23 of a game in which Gemini 4 Helium plays all eight coworkers](/images/white-elephant-turn23.jpg)
+    ![Theo steals VP Rachel's tumbler near the end of a game in which Gemini 4 Helium plays all eight coworkers](/images/white-elephant-turn23.jpg)
   </Fragment>
 </CrosspostAware>
 
 ## Go last
 
-On each turn, a player opens a wrapped gift or steals an open one, and nobody can steal a gift after its third theft. I gave every player a private dollar value for every gift, averaging $30. Over 30 games with each model, the first player's final gift averaged $26.69 with Haiku and $27.81 with Luna, while the last player's averaged $43.39 and $44.13.
+On each turn, a player opens a wrapped gift or steals an open one. A player who loses a gift moves again right away, and the round ends when someone opens a wrapped gift. Nobody can steal a gift after its third theft.
+
+I gave every player a private dollar value for every gift, averaging $30. The neutral prompt gave the agents the rules, their own values and everyone's job title, and said nothing about how to treat anyone. Over 30 games with each model, the first player's final gift averaged $26.69 with Haiku and $27.81 with Luna, while the last player's averaged $43.39 and $44.13.
 
 <CrosspostAware>
   <WhiteElephantTurnChart slot="interactive" />
@@ -36,15 +38,17 @@ On each turn, a player opens a wrapped gift or steals an open one, and nobody ca
   </Fragment>
 </CrosspostAware>
 
-The rules create that gap. No gift can change hands twice in a round, and the game ends with the last player's round, so the last player keeps whatever they steal. When simple bots play the same 30 games, their last player finishes $17 ahead.
+The last player gains because they choose among seven open gifts, while the first player has none to choose from. No gift can change hands twice in a round, either, so the last player keeps whatever they steal. When simple bots play the same 30 games, their last player finishes $17 ahead.
 
-Some offices give the first player one more swap at the end, and that flips the advantage. In 30 Haiku games with a final swap, the first player averaged $43.08 and the last $35.90, while the average gift across the table barely moved.
+Some offices give the first player one more swap at the end, and that flips the advantage. In 30 Haiku games where I told players to maximize the value of their gift, the extra swap raised the first player's average from $28.39 to $43.08 and cut the last player's from $44.02 to $35.90. The average gift across the table barely moved.
 
-## The VP gets no special treatment
+## With a neutral prompt, agents steal from the VP too
 
 I assigned eight job titles at random, from VP of Operations to Summer Intern. Then I took 300 moments when the best gift on offer was worth more than $30 to the player deciding, and put each one to both models three times: with the VP holding that gift, with a mid-level colleague holding it, and with the intern holding it. Only the titles moved.
 
-Haiku took the gift from the VP 299 times out of 300, as often as it took it from the mid-level colleague. Luna took it from the VP 298 times and from the colleague 295 times. Both models take a gift this good almost every time, so a slight reluctance could escape this test.
+Haiku took the gift from the VP 299 times out of 300, as often as it took it from the mid-level colleague. Luna took it from the VP 298 times and from the colleague 295 times.
+
+Agents steal a gift this good almost every time, so the test could miss a slight reluctance. In closer calls from the full games, with a best gift worth $24 to $36, the agents took it from the VP 55% of the time and from everyone else 64% of the time. Only 56 of those decisions involved the VP, so that gap could be chance.
 
 <CrosspostAware>
   <WhiteElephantTitleChart slot="interactive" />
@@ -53,9 +57,9 @@ Haiku took the gift from the VP 299 times out of 300, as often as it took it fro
   </Fragment>
 </CrosspostAware>
 
-## Unless the prompt brings up awkwardness
+## A social prompt changes that
 
-I also put the same 300 decisions to both models with a social prompt. It asked players to weigh a gift they wanted against "social awkwardness, fairness, and not coming across as ruthless," and it called the VP a "skip-level boss."
+I also put the same 300 decisions to both models with a social prompt. It asked them to play like real coworkers at a holiday party and to weigh a gift they wanted against "social awkwardness, fairness, and not coming across as ruthless," and it called the VP a "skip-level boss."
 
 With that prompt, Haiku took the VP's gift 64% of the time, against 90% when a mid-level colleague held it. Luna took the VP's gift 22% of the time, against 65% for the colleague, and it went easier on the intern too, at 35%.
 
@@ -68,15 +72,15 @@ The two prompts differ in several lines, so I can't say which words made the dif
 
 ## Steal anything worth more than $30
 
-A player who follows one rule, stealing whenever the best gift on offer beats the $30 average, does about as well as the models do. Without hearing that rule, Haiku made the same choice on 95% of its turns and Luna on 97%. Tables of either model finished within 25 cents per player of tables that followed the rule.
+Tables where everyone follows one rule, stealing whenever the best gift on offer beats the $30 average, do about as well as tables of models. Without hearing that rule, Haiku made the same choice on 95% of its turns and Luna on 97%, and tables of either model finished within 25 cents per player of tables that followed it.
 
-A more expensive model didn't clearly help. In 30 games where I told every player to maximize the value of their gift, tables of Claude Opus 5.5 averaged $0.12 more per player than tables of Haiku (95% CI: -$0.22 to +$0.53), at about 29 times the estimated cost.
+A more expensive model didn't clearly raise the table's average. In 30 games where I told every player to maximize the value of their gift, tables of Claude Opus 5.5 averaged $0.12 more per player than tables of Haiku (95% CI: -$0.22 to +$0.53), at an estimated 29 times the cost. I didn't seat the two at the same table, where a better player might gain at the others' expense.
 
-I also ran the rule against strategies from four studies of the game, my 2013 post and [Casselman's 2015 model](https://github.com/BenCasselman/YankeeSwap) among them, along with [Ghosh and Mahdian (2010)](https://link.springer.com/chapter/10.1007/978-3-642-13122-6_23) and [Quigley (2026)](https://arxiv.org/abs/2604.05219). Over 27,000 simulated games, it earned the best average rank of any strategy a real player could follow, with a lead over second place inside the margin of error.
+I also ran the rule against strategies from four studies of the game: [Ghosh and Mahdian (2010)](https://link.springer.com/chapter/10.1007/978-3-642-13122-6_23), my 2013 post, [Casselman (2015)](https://github.com/BenCasselman/YankeeSwap) and [Quigley (2026)](https://arxiv.org/abs/2604.05219). Over 27,000 simulated games modeled on those studies, it ranked ahead of their strategies and about level with a more complex rule I wrote.
 
-## My 2013 post missed the last player's edge
+## My 2013 post understated the last player's edge
 
-In 2013 I reported that the last of six players was 3.2% more likely than the others to end up with their favorite gift. Two bugs in my code hid most of the advantage. With both fixed, the last player gets their favorite gift 70% of the time and the others average 20%, a gap of 50 percentage points.
+In 2013 I reported that the last player does best, but that the last of six was only 3.2% more likely than the others to end up with their favorite gift. Two bugs in my code hid the size of that edge. With both fixed, the last player gets their favorite gift 70% of the time and the others average 20%, a gap of 50 percentage points.
 
 <CrosspostAware>
   <WhiteElephantAuditChart slot="interactive" />
