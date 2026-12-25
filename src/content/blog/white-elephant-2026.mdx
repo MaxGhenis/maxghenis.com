@@ -1,6 +1,6 @@
 ---
 title: "How fair is White Elephant? Your turn matters more than your title"
-description: "In 558 games between AI agents, going last pays off, agents with a neutral prompt steal from the VP as often as from a colleague, and a one-line rule keeps up with the models."
+description: "AI agents played 558 games of White Elephant. With a neutral prompt, the last player does best, and agents steal from the VP as often as from a colleague."
 pubDate: 'Dec 24 2026'
 heroImage: './white-elephant-2026.png'
 projectUrl: '/white-elephant/'
@@ -29,7 +29,7 @@ With Claude Haiku 5.5 or GPT-6 Luna in all eight seats and a neutral prompt, the
 
 On each turn, a player opens a wrapped gift or steals an open one. A player who loses a gift moves again right away, and the round ends when someone opens a wrapped gift. Nobody can steal a gift after its third theft.
 
-I gave every player a private dollar value for every gift, averaging $30. The neutral prompt gave the agents the rules, their own values and everyone's job title, and said nothing about how to treat anyone. Over 30 games with each model, the first player's final gift averaged $26.69 with Haiku and $27.81 with Luna, while the last player's averaged $43.39 and $44.13.
+I gave every player a private dollar value for every gift, averaging $30. In the neutral prompt, I gave the agents the rules, their own values and everyone's job title, and said nothing about how to treat anyone. Over 30 games with each model, the first player's final gift averaged $26.69 with Haiku and $27.81 with Luna, while the last player's averaged $43.39 and $44.13.
 
 <CrosspostAware>
   <WhiteElephantTurnChart slot="interactive" />
@@ -40,7 +40,7 @@ I gave every player a private dollar value for every gift, averaging $30. The ne
 
 The last player gains because they choose among seven open gifts, while the first player has none to choose from. No gift can change hands twice in a round, either, so the last player keeps whatever they steal. When simple bots play the same 30 games, their last player finishes $17 ahead.
 
-Some offices give the first player one more swap at the end, and that flips the advantage. In 30 Haiku games where I told players to maximize the value of their gift, the extra swap raised the first player's average from $28.39 to $43.08 and cut the last player's from $44.02 to $35.90. The average gift across the table barely moved.
+Some offices hand the advantage back to the first player with one more swap at the end. In 30 Haiku games where I told players to maximize the value of their gift, the extra swap raised the first player's average from $28.39 to $43.08 and cut the last player's from $44.02 to $35.90. The average gift across the table barely moved.
 
 ## With a neutral prompt, agents steal from the VP too
 
@@ -57,9 +57,9 @@ Agents steal a gift this good almost every time, so the test could miss a slight
   </Fragment>
 </CrosspostAware>
 
-## A social prompt changes that
+## With a social prompt, they hold back
 
-I also put the same 300 decisions to both models with a social prompt. It asked them to play like real coworkers at a holiday party and to weigh a gift they wanted against "social awkwardness, fairness, and not coming across as ruthless," and it called the VP a "skip-level boss."
+I also put the same 300 decisions to both models with a social prompt. I asked them to play like real coworkers at a holiday party and to weigh a gift they wanted against "social awkwardness, fairness, and not coming across as ruthless," and I called the VP a "skip-level boss."
 
 With that prompt, Haiku took the VP's gift 64% of the time, against 90% when a mid-level colleague held it. Luna took the VP's gift 22% of the time, against 65% for the colleague, and it went easier on the intern too, at 35%.
 
@@ -89,6 +89,6 @@ In 2013 I reported that the last player does best, but that the last of six was 
   </Fragment>
 </CrosspostAware>
 
-The [code, prompts and transcripts](https://github.com/MaxGhenis/white-elephant-2026) are on GitHub.
+You can read the [code, prompts and transcripts](https://github.com/MaxGhenis/white-elephant-2026) on GitHub.
 
 *As of December 24, 2026, with `claude-haiku-5-5`, `claude-opus-5-5`, `gpt-6-luna` and `gemini-4-helium`.*
