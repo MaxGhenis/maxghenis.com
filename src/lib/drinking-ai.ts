@@ -1,9 +1,9 @@
 /**
  * Data and derivations for /drinking-ai.
  *
- * Every figure here traces to a linked primary source; everything else is
- * arithmetic on those figures. Tests in drinking-ai.test.ts pin the headline
- * numbers so silent drift in any constant fails CI.
+ * The linked sources provide the published inputs. This file documents the
+ * conversions, serving assumptions, and estimates. Tests in drinking-ai.test.ts
+ * pin the headline numbers and check the derivations.
  *
  * Three things are deliberately kept honest:
  *  - Per-query AI water is a RANGE, not a point. The figure depends entirely on
@@ -16,14 +16,13 @@
  *    is explicit and the figure scales with it.
  */
 
-export const GALLONS_TO_LITERS = 3.785411784;
-export const POUNDS_TO_KG = 0.45359237;
+export const GALLONS_TO_LITERS = 3.785411784; // US liquid gallon
+export const POUNDS_TO_KG = 0.45359237; // Avoirdupois pound
 
 /* ──────────────────────────────────────────────────────────────────────────
-   Per-query AI water — three scopes, because the 100× spread in published
-   numbers is almost entirely a boundary-definition difference, not a
-   disagreement about physics. Google itself frames its 0.26 mL as "orders of
-   magnitude less than previous estimates of 45 to 50 mL" — same water, wider box.
+   Per-query AI water: the three scopes used here span about 140× (45 mL
+   divided by about 0.322 mL). Google contrasts its 0.26 mL on-site median
+   with previous estimates of 45 to 50 mL.
    ────────────────────────────────────────────────────────────────────────── */
 
 export interface QueryScope {
@@ -60,7 +59,7 @@ export const QUERY_SCOPES: QueryScope[] = [
     boundary: 'Cooling + electricity generation',
     perQueryMl: 2.0,
     detail:
-      'Adds the water used to generate the electricity the query draws, not just data-center cooling — the closest AI analog to the drinks\' upstream accounting. A benchmarking preprint (Jegham et al. 2025) models a short GPT-4o query (ChatGPT\'s default until August 2025), about 300 output tokens, near 2 mL on this basis; a 1,000-token response is about 6 mL.',
+      'Adds the water used to generate the electricity the query draws, not just data-center cooling — the closest AI analog to the drinks\' upstream accounting. A benchmarking preprint (Jegham et al. 2025) models a short GPT-4o query (ChatGPT\'s default until August 2025), about 300 output tokens, near 2 mL on this basis. Its separate estimate for a 1,000-token response is about 6 mL.',
     sourceLabel: 'Jegham et al. 2025',
     sourceUrl: 'https://arxiv.org/abs/2505.09598',
   },
@@ -185,9 +184,10 @@ export const MILK_FOOTPRINT_L_PER_L = 1050;
 export const COFFEE_FOOTPRINT_L_PER_KG_ROASTED = 18925;
 export const COFFEE_FOOTPRINT_L_PER_KG_GREEN = 15897;
 export const COFFEE_GRAMS_PER_CUP = 7;
-// Tea: 8,856 L/kg (M&H 2011); 3 g per cup → ~27 L/cup.
+// Tea: 8,856 L/kg (M&H 2011); 3 g per cup → ~26.6 L/cup.
 export const TEA_FOOTPRINT_L_PER_KG = 8856;
 export const TEA_GRAMS_PER_CUP = 3;
+const TEA_LITERS_PER_CUP = TEA_FOOTPRINT_L_PER_KG * (TEA_GRAMS_PER_CUP / 1000);
 // Bottled water: facility process-water ratio, IBWA 2024 benchmarking (2022 data).
 export const BOTTLED_WATER_FOOTPRINT_L_PER_L = 1.39;
 // Spirits: spiritsEUROPE industry figure, ~18 L per serving (flagged, non-peer-reviewed).
@@ -198,18 +198,21 @@ export const SPIRITS_LITERS_PER_SERVING = 18;
 // Norton & Shilling 2019, 2004–2015 average).
 export const ALMOND_FOOTPRINT_L_PER_KG = 16095;
 export const ALMOND_FOOTPRINT_L_PER_KG_CALIFORNIA = 10240;
-export const CALIFORNIA_ALMOND_DISCOUNT_PCT = Math.round(
-  (1 - ALMOND_FOOTPRINT_L_PER_KG_CALIFORNIA / ALMOND_FOOTPRINT_L_PER_KG) * 100,
+export const CALIFORNIA_ALMOND_DISCOUNT_PCT = Number(
+  ((1 - ALMOND_FOOTPRINT_L_PER_KG_CALIFORNIA / ALMOND_FOOTPRINT_L_PER_KG) * 100).toFixed(1),
 );
 /** One almond kernel: 1.2 g, 23 kernels per ounce (USDA FoodData Central 170567). */
 export const ALMOND_KERNEL_GRAMS = 1.2;
+const ALMOND_LITERS_PER_KERNEL = ALMOND_FOOTPRINT_L_PER_KG * (ALMOND_KERNEL_GRAMS / 1000);
+const CALIFORNIA_ALMOND_LITERS_PER_KERNEL = ALMOND_FOOTPRINT_L_PER_KG_CALIFORNIA * (ALMOND_KERNEL_GRAMS / 1000);
 /** Almond milk is 2% almonds by weight (Almond Breeze label: "Almonds (2%)"). */
 export const ALMOND_MILK_ALMOND_SHARE = 0.02;
 // ≈ 322 L/L; plant milks are ~1 kg/L so no density correction.
 export const ALMOND_MILK_FOOTPRINT_L_PER_L = ALMOND_FOOTPRINT_L_PER_KG * ALMOND_MILK_ALMOND_SHARE;
 // Oat groats and meal: 2,536 L/kg (M&H 2011, green 2,098 / blue 257 / grey 182).
+// The listed components sum to 2,537 L/kg. Both calculations use the stated total.
 export const OAT_FOOTPRINT_L_PER_KG = 2536;
-export const OAT_GREEN_SHARE = 2098 / 2536;
+export const OAT_GREEN_SHARE = 2098 / OAT_FOOTPRINT_L_PER_KG;
 /** Oat drink is 10% oats by weight (Oatly label: "OATS 10%"). */
 export const OAT_MILK_OAT_SHARE = 0.1;
 // ≈ 254 L/L.
@@ -219,7 +222,7 @@ export const OAT_MILK_FOOTPRINT_L_PER_L = OAT_FOOTPRINT_L_PER_KG * OAT_MILK_OAT_
  * Sam Altman, Sources podcast (Alex Heath), published Sept 2, 2026, from memory:
  * "for every 38,000 ChatGPT queries, that is the same amount of water that is
  * used in the production of a single almond in California." The page lets the
- * reader test it: at his own 0.32 mL per query that is 12.2 L per almond.
+ * reader test it: 38,000 × 0.32176 mL per query gives about 12.2 L per almond.
  */
 export const ALTMAN_QUERIES_PER_ALMOND = 38_000;
 export const ALTMAN_IMPLIED_LITERS_PER_ALMOND = (ALTMAN_QUERIES_PER_ALMOND * ALTMAN_ML_PER_QUERY) / 1000;
@@ -245,7 +248,7 @@ export interface Drink {
   serving: string;
   /** Noun phrase after "One" in the headline ("glass of milk"); defaults to the lowercased name. */
   headline?: string;
-  /** Serving volume; absent for the one non-drink item (an almond kernel). */
+  /** Serving volume in mL when available. */
   servingMl?: number;
   servingGrams?: number;
   waterLiters: number;
@@ -337,8 +340,6 @@ export const DRINKS: Drink[] = [
     name: 'Spirits',
     headline: 'serving of spirits',
     serving: '1 serving (size unstated)',
-    // The brochure gives no serving size; 44 mL (1.5 oz) is the US standard drink, an assumption.
-    servingMl: 44,
     waterLiters: SPIRITS_LITERS_PER_SERVING,
     derivation: '18 L per serving of spirit drink (spiritsEUROPE; serving size not stated in the brochure)',
     scopeNote: 'Industry figure, not peer-reviewed; bottled water\'s ratio is the other industry benchmark here. The crop-water literature has no per-serving spirits figure; the ethanol crop-water tables (Gerbens-Leenes & Hoekstra 2009) imply 24–50 L of crop water for the 1.5 oz of spirit alone.',
@@ -362,8 +363,8 @@ export const DRINKS: Drink[] = [
     name: 'Tea',
     serving: '8 oz / 237 mL',
     servingMl: 237,
-    waterLiters: TEA_FOOTPRINT_L_PER_KG * (TEA_GRAMS_PER_CUP / 1000),
-    derivation: '8,856 L per kg tea (Mekonnen & Hoekstra 2011) × 3 g per cup ≈ 27 L',
+    waterLiters: TEA_LITERS_PER_CUP,
+    derivation: `8,856 L per kg tea (Mekonnen & Hoekstra 2011) × 3 g per cup ≈ ${roundToSigFigs(TEA_LITERS_PER_CUP)} L`,
     scopeNote: 'Also set by the leaf, not the cup — and about a fifth of coffee, since a cup uses less dry weight.',
     sources: [MH2011, CH2007],
   },
@@ -409,7 +410,7 @@ export const DRINKS: Drink[] = [
     waterLiters: ALMOND_MILK_FOOTPRINT_L_PER_L * ML(237),
     derivation:
       '16,095 L per kg of shelled almonds (Mekonnen & Hoekstra 2011) × 2% almonds by weight (Almond Breeze label) ≈ 322 L per L, scaled to 237 mL',
-    scopeNote: `About four almonds per glass. Full green, blue, and grey orchard water at the global average; California-specific growing (Fulton et al. 2019) gives ${CALIFORNIA_ALMOND_DISCOUNT_PCT}% less. The figure scales with the recipe: a 4% almond milk doubles it.`,
+    scopeNote: `Just under four almond kernels per glass. Full green, blue, and grey orchard water at the global average; California-specific growing (Fulton et al. 2019) gives ${CALIFORNIA_ALMOND_DISCOUNT_PCT}% less. The figure scales with the recipe: a 4% almond milk doubles it.`,
     sources: [MH2011, ALMOND_BREEZE_LABEL, FULTON2019],
   },
   {
@@ -421,7 +422,7 @@ export const DRINKS: Drink[] = [
     waterLiters: OAT_MILK_FOOTPRINT_L_PER_L * ML(237),
     derivation:
       '2,536 L per kg of oat groats (Mekonnen & Hoekstra 2011) × 10% oats by weight (Oatly label) ≈ 254 L per L, scaled to 237 mL',
-    scopeNote: `Mostly rain: ${Math.round(OAT_GREEN_SHARE * 100)}% of the oat footprint is green water on rain-fed fields. Counting only irrigation and processing water, Poore & Nemecek 2018 put oat milk at ${PN2018_L_PER_L.oatMilk} L per L, about a fifth of this.`,
+    scopeNote: `Mostly rain: ${Math.round(OAT_GREEN_SHARE * 100)}% of the oat footprint is green water on rain-fed fields. Counting only irrigation and processing water, Poore & Nemecek 2018 put oat milk at ${PN2018_L_PER_L.oatMilk} L per L, about ${Math.round(PN2018_L_PER_L.oatMilk / OAT_MILK_FOOTPRINT_L_PER_L * 100)}% of this.`,
     sources: [MH2011, OATLY_LABEL, PN2018],
   },
   {
@@ -451,11 +452,11 @@ export const DRINKS: Drink[] = [
     name: 'Almond',
     serving: '1 kernel / 1.2 g',
     servingGrams: ALMOND_KERNEL_GRAMS,
-    waterLiters: ALMOND_FOOTPRINT_L_PER_KG * (ALMOND_KERNEL_GRAMS / 1000),
+    waterLiters: ALMOND_LITERS_PER_KERNEL,
     derivation:
-      '16,095 L per kg of shelled almonds (Mekonnen & Hoekstra 2011) × 1.2 g per kernel (USDA) ≈ 19 L; California-specific, 10,240 L per kg (Fulton et al. 2019) ≈ 12 L',
+      `16,095 L per kg of shelled almonds (Mekonnen & Hoekstra 2011) × 1.2 g per kernel (USDA) ≈ ${roundToSigFigs(ALMOND_LITERS_PER_KERNEL)} L; California-specific, 10,240 L per kg (Fulton et al. 2019) ≈ ${roundToSigFigs(CALIFORNIA_ALMOND_LITERS_PER_KERNEL)} L`,
     scopeNote:
-      "Not a drink: the unit in Sam Altman's claim (Sources podcast, Sept 2026, from memory) that one California almond takes the water of 38,000 ChatGPT queries. At OpenAI's 0.32 mL per query that implies 12 L per almond, the California-specific figure; the global-average table used across this page gives 19 L.",
+      `Sam Altman recalled on the Sources podcast in September 2026 that one California almond takes the water of ${ALTMAN_QUERIES_PER_ALMOND.toLocaleString('en-US')} ChatGPT queries. At OpenAI's ${roundToSigFigs(ALTMAN_ML_PER_QUERY)} mL per query, that implies ${roundToSigFigs(ALTMAN_IMPLIED_LITERS_PER_ALMOND)} L per almond. The California estimate is ${roundToSigFigs(CALIFORNIA_ALMOND_LITERS_PER_KERNEL)} L, and the global average is ${roundToSigFigs(ALMOND_LITERS_PER_KERNEL)} L.`,
     sources: [MH2011, FULTON2019, USDA_FDC_ALMONDS, ALTMAN_ALMOND_SOURCE],
   },
 ];
@@ -584,8 +585,8 @@ export const AI_POWER_GROWTH_2025_TO_2026 = 1.5;
 export const UNU_DC_ELECTRICITY_WATER_2025_LITERS = 4.5e12;
 export const UNU_AI_ELECTRICITY_SHARE = 0.2;
 export const UNU_AI_WATER_2025_LITERS = UNU_DC_ELECTRICITY_WATER_2025_LITERS * UNU_AI_ELECTRICITY_SHARE;
-/** How far the UNU-implied figure sits above de Vries-Gao's high estimate, as a percentage. */
-export const UNU_ABOVE_HIGH_PCT = Math.round((UNU_AI_WATER_2025_LITERS / AI_2025_MAX_LITERS - 1) * 100);
+/** How far the UNU-implied figure sits above de Vries-Gao's high estimate, in percent to one decimal. */
+export const UNU_ABOVE_HIGH_PCT = Number(((UNU_AI_WATER_2025_LITERS / AI_2025_MAX_LITERS - 1) * 100).toFixed(1));
 export const AI_2026_MIN_LITERS = AI_2025_MIN_LITERS * AI_POWER_GROWTH_2025_TO_2026;
 export const AI_2026_MAX_LITERS = AI_2025_MAX_LITERS * AI_POWER_GROWTH_2025_TO_2026;
 
@@ -831,7 +832,7 @@ export function formatLitersRange(min: number, max: number): string {
 }
 
 export function formatMultipleRange(min: number, max: number): string {
-  // Both ends at the same precision: integers from 10 up, one decimal below.
+  // Use whole numbers for multiples of 10 or more and one decimal below 10.
   const fmt = (x: number) => (x >= 10 ? Math.round(x).toString() : oneDecimalFormatter.format(x));
   return `${fmt(min)}–${fmt(max)}×`;
 }
