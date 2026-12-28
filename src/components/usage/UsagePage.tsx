@@ -343,8 +343,8 @@ function About({ data }: { data: UsageData }) {
         </p>
         {first && (
           <p>
-            The log begins on {longDate(first)}. Claude Code deleted its older logs until May 9, 2026, so the months
-            before that show less than I used.
+            The log begins on {longDate(first)}. Most Claude Code sessions from before May 9, 2026 were deleted before I
+            started keeping them, so the months until then show less than I used.
           </p>
         )}
       </section>
