@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import {
-  axisOf, byMonth, count, fold, longDate, longDay, money, monthName, periods, share, short, slotName, span,
-  startingPeriod, ticks, view as viewOf,
+  axisOf, byMonth, CLIENTS, count, fold, longDate, longDay, money, monthName, periods, share, short, slotName, span,
+  stackOf, startingPeriod, ticks, toolsOf, view as viewOf,
 } from "../../lib/usage";
 import type { Amount, Client, Measure, Origin, Period, Row, UsageData, View } from "../../lib/usage";
 import "./usage.css";
@@ -13,8 +13,8 @@ const DATA_URL =
   "https://raw.githubusercontent.com/MaxGhenis/usage-data/main/usage.json";
 const REFRESH_MS = 5 * 60_000;
 
-const CLIENT_NAMES: Record<Client, string> = { claude: "Claude Code", codex: "Codex" };
-const CLIENTS: Client[] = ["claude", "codex"];
+const CLIENT_NAMES: Record<Client, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
+const listed = new Intl.ListFormat("en-US", { style: "long", type: "conjunction" });
 const MEASURES: [Measure, string][] = [["cost", "List price"], ["tokens", "Tokens"]];
 const ORIGINS: [Origin, string][] = [["all", "Everything"], ["human", "Sessions I started"], ["automated", "Automated"]];
 
@@ -52,10 +52,11 @@ function when(period: Period, today: string): string {
 }
 
 function Headline({ view, origin, today }: { view: View; origin: Origin; today: string }) {
+  const tools = listed.format(toolsOf(view).map((client) => CLIENT_NAMES[client]));
   const who = {
-    all: "Claude Code and Codex worked through",
-    human: "the Claude Code and Codex sessions I started worked through",
-    automated: "my automated Claude Code and Codex jobs worked through",
+    all: `${tools || "my agents"} worked through`,
+    human: tools ? `the ${tools} sessions I started worked through` : "the sessions I started worked through",
+    automated: tools ? `my automated ${tools} jobs worked through` : "my automated jobs worked through",
   }[origin];
   return (
     <header className="u-head">
@@ -131,7 +132,7 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
     return { ...sum, slots };
   }, [others, view]);
 
-  const stacked = view.slots.map((_, i) => view.bySlot.claude[i][measure] + view.bySlot.codex[i][measure]);
+  const stacked = view.slots.map((_, i) => stackOf(view, i)[measure]);
   const marks = ticks(Math.max(...stacked, 0));
   const top = marks[marks.length - 1];
   const shares = (slots: Amount[]) => slots.map((slot, i) => (stacked[i] > 0 ? slot[measure] / stacked[i] : 0));
@@ -167,7 +168,7 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
   };
   const slot = index === null ? null : view.slots[index];
   const spoken = slot
-    ? `${slotName(slot)}: ${money(view.bySlot.claude[index!].cost + view.bySlot.codex[index!].cost)}, ${count(view.bySlot.claude[index!].tokens + view.bySlot.codex[index!].tokens)} tokens`
+    ? `${slotName(slot)}: ${money(stackOf(view, index!).cost)}, ${count(stackOf(view, index!).tokens)} tokens`
     : `The whole period: ${money(view.total.cost)}, ${count(view.total.tokens)} tokens`;
   const axis = axisOf(view.slots);
   const whole = index === null ? view.total : stackOf(view, index);
@@ -204,11 +205,11 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
       >
         <div className="u-name">
           <strong>All models</strong>
-          {CLIENTS.map((client) => (
+          {toolsOf(view).map((client) => (
             <span key={client} className="u-key">
               <i className={`u-dot u-${client}`} />
               {CLIENT_NAMES[client]}
-              <b>{share((index === null ? view.byClient[client] : view.bySlot[client][index])[measure], whole[measure])}</b>
+              <b>{share((index === null ? view.byClient[client] : view.bySlot[client][index])[measure], whole[measure]).replace("under ", "<")}</b>
             </span>
           ))}
         </div>
@@ -255,11 +256,6 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
   );
 }
 
-const stackOf = (view: View, i: number): Amount => ({
-  cost: view.bySlot.claude[i].cost + view.bySlot.codex[i].cost,
-  tokens: view.bySlot.claude[i].tokens + view.bySlot.codex[i].tokens,
-});
-
 /** The period in a few sentences. */
 function Told({ view, origin }: { view: View; origin: Origin }) {
   const top = [...view.rows].sort((a, b) => b.cost - a.cost)[0];
@@ -295,20 +291,24 @@ function Months({ data, period, origin }: { data: UsageData; period: Period; ori
   const rows = byMonth(data, period, origin);
   if (rows.length < 2) return null;
   const years = new Set(rows.map((row) => row.month.slice(0, 4))).size > 1;
+  const tools = CLIENTS.filter((client) => rows.some((row) => row.byClient[client].tokens > 0));
   return (
     <details className="u-months-table">
       <summary>Month by month</summary>
       <div>
         <table>
           <thead>
-            <tr><th scope="col">Month</th><th scope="col">Claude Code</th><th scope="col">Codex</th><th scope="col">List price</th><th scope="col">Tokens</th></tr>
+            <tr>
+              <th scope="col">Month</th>
+              {tools.map((client) => <th key={client} scope="col">{CLIENT_NAMES[client]}</th>)}
+              <th scope="col">List price</th><th scope="col">Tokens</th>
+            </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.month}>
                 <th scope="row">{monthName(row.month, "long")}{years ? ` ${row.month.slice(0, 4)}` : ""}</th>
-                <td>{short(row.claude.cost, "cost")}</td>
-                <td>{short(row.codex.cost, "cost")}</td>
+                {tools.map((client) => <td key={client}>{short(row.byClient[client].cost, "cost")}</td>)}
                 <td>{short(row.total.cost, "cost")}</td>
                 <td>{short(row.total.tokens, "tokens")}</td>
               </tr>
@@ -331,7 +331,8 @@ function About({ data }: { data: UsageData }) {
         <p>
           A script reads the session logs on my Mac every half hour and publishes daily totals per model, with no
           prompts, file names or project names. The{" "}
-          <a href="https://github.com/MaxGhenis/usage-data">code and the numbers</a> are public.
+          <a href="https://github.com/MaxGhenis/usage-data">code and the numbers</a> are public. For Codex sessions whose
+          logs are gone, the totals come from Codex&apos;s own index.
         </p>
         <p>
           Tokens are everything the models read and wrote. More than nine in ten are earlier context that a model reads

@@ -21,7 +21,9 @@ export type UsageData = {
 export type Origin = "all" | "human" | "automated";
 export type Measure = "cost" | "tokens";
 export type Amount = { cost: number; tokens: number };
-export type Client = "claude" | "codex";
+/** The tools, in the order of the chart's layers, from the bottom up. */
+export const CLIENTS = ["claude", "codex", "antigravity"] as const;
+export type Client = (typeof CLIENTS)[number];
 export type Period = { id: string; label: string; from: string; to: string };
 /** One bar: a day, or a week that the period may cut short. */
 export type Slot = { from: string; to: string };
@@ -58,6 +60,8 @@ const add = (into: Amount, tokens: number, cost: number) => {
   into.tokens += tokens;
   into.cost += cost;
 };
+const isClient = (name: string): name is Client => (CLIENTS as readonly string[]).includes(name);
+const perClient = <T>(make: () => T) => Object.fromEntries(CLIENTS.map((client) => [client, make()])) as Record<Client, T>;
 
 /** The first and the last day with any use. */
 export function span(data: UsageData): { first: string; last: string } | null {
@@ -118,7 +122,7 @@ export function slotsOf(from: string, to: string): { by: "day" | "week"; slots: 
 const FAMILIES: Record<string, string> = { mini: "mini", nano: "nano", fast: "fast" };
 const capital = (word: string) => FAMILIES[word] ?? word.charAt(0).toUpperCase() + word.slice(1);
 
-/** "claude-opus-4-5-20251101" is Opus 4.5, "gpt-5.6-sol" is GPT-5.6 Sol. */
+/** "claude-opus-4-5-20251101" is Opus 4.5, "gpt-5.6-sol" is GPT-5.6 Sol, "gemini-4-neon" is Gemini 4 Neon. */
 export function modelName(id: string): string {
   const parts = id.replace(/-\d{8}$/, "").split("-");
   if (parts[0] === "claude" && parts.length > 2) {
@@ -127,6 +131,7 @@ export function modelName(id: string): string {
     return [capital(parts[1]), version, ...rest].filter(Boolean).join(" ");
   }
   if (parts[0] === "gpt" && parts.length > 1) return [`GPT-${parts[1]}`, ...parts.slice(2).map(capital)].join(" ");
+  if (parts[0] === "gemini") return parts.map(capital).join(" ");
   return id === "(unknown)" ? "Model not recorded" : id;
 }
 
@@ -137,8 +142,8 @@ export function view(data: UsageData, period: Period, origin: Origin): View {
     for (let day = slot.from; day <= slot.to; day = addDays(day, 1)) slotOf.set(day, i);
   });
   const empty = () => slots.map(nothing);
-  const bySlot = { claude: empty(), codex: empty() };
-  const byClient = { claude: nothing(), codex: nothing() };
+  const bySlot = perClient(empty);
+  const byClient = perClient(nothing);
   const byOrigin = { human: nothing(), automated: nothing() };
   const total = nothing();
   const perDay = new Map<string, number>();
@@ -146,9 +151,10 @@ export function view(data: UsageData, period: Period, origin: Origin): View {
   const rows: (Row & { since: string })[] = [];
 
   for (const { client, model, days } of data.byModelDaily) {
-    if (client !== "claude" && client !== "codex") continue;
+    if (!isClient(client)) continue;
     const row = {
-      key: `${client}/${model}`, name: modelName(model), client: client as Client,
+      // Antigravity runs Claude models too. Those rows say where, because Claude Code has the same names.
+      key: `${client}/${model}`, name: modelName(model) + (client === "antigravity" && model.startsWith("claude-") ? " in Antigravity" : ""), client,
       ...nothing(), first: -1, last: -1, slots: empty(), since: "",
     };
     for (const [day, humanTokens, humanCost, autoTokens, autoCost] of days) {
@@ -180,13 +186,22 @@ export function view(data: UsageData, period: Period, origin: Origin): View {
   };
 }
 
+/** All tools together in one slot. */
+export function stackOf(view: View, i: number): Amount {
+  const sum = nothing();
+  for (const client of CLIENTS) add(sum, view.bySlot[client][i].tokens, view.bySlot[client][i].cost);
+  return sum;
+}
+
+/** The tools that did something in this view. */
+export const toolsOf = (view: View): Client[] => CLIENTS.filter((client) => view.byClient[client].tokens > 0);
+
 /**
  * The rows to show at first, and the others for one common row. A model shows with one percent of the period, or if it
  * did more than half of the work in two or more slots, as the models of quiet early weeks did.
  */
 export function fold(view: View, measure: Measure): { shown: Row[]; others: Row[] } {
-  const led = (row: Row) =>
-    row.slots.filter((slot, i) => slot[measure] > (view.bySlot.claude[i][measure] + view.bySlot.codex[i][measure]) / 2).length;
+  const led = (row: Row) => row.slots.filter((slot, i) => slot[measure] > stackOf(view, i)[measure] / 2).length;
   const large = (row: Row) => row[measure] >= view.total[measure] / 100 || led(row) >= 2;
   const others = view.rows.filter((row) => !large(row));
   return others.length < 2 ? { shown: view.rows, others: [] } : { shown: view.rows.filter(large), others };
@@ -208,21 +223,21 @@ export function axisOf(slots: Slot[]): { slot: number; label: string }[] {
   return monthsOf(slots).map(({ slot, month }) => ({ slot, label: monthName(month) }));
 }
 
-export type MonthRow = { month: string; claude: Amount; codex: Amount; total: Amount };
+export type MonthRow = { month: string; byClient: Record<Client, Amount>; total: Amount };
 
 /** The period month by month, newest last. */
 export function byMonth(data: UsageData, period: Period, origin: Origin): MonthRow[] {
   const months = new Map<string, MonthRow>();
   for (const { client, days } of data.byModelDaily) {
-    if (client !== "claude" && client !== "codex") continue;
+    if (!isClient(client)) continue;
     for (const [day, humanTokens, humanCost, autoTokens, autoCost] of days) {
       if (day < period.from || day > period.to) continue;
       const month = day.slice(0, 7);
-      const row = months.get(month) ?? { month, claude: nothing(), codex: nothing(), total: nothing() };
+      const row = months.get(month) ?? { month, byClient: perClient(nothing), total: nothing() };
       months.set(month, row);
       const tokens = (origin === "automated" ? 0 : humanTokens) + (origin === "human" ? 0 : autoTokens);
       const cost = (origin === "automated" ? 0 : humanCost) + (origin === "human" ? 0 : autoCost);
-      add(row[client], tokens, cost);
+      add(row.byClient[client], tokens, cost);
       add(row.total, tokens, cost);
     }
   }

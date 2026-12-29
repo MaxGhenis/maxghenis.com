@@ -49,7 +49,7 @@ it("opens with the calendar year, without the days before it", async () => {
 it("lets one choice of period change the sentence, the figure and the address", async () => {
   await loaded();
   await click("7 days");
-  expect(box.querySelector("h1")!.textContent).toBe("In the last 7 days, Claude Code and Codex worked through 1.00 billion tokens for me.");
+  expect(box.querySelector("h1")!.textContent).toBe("In the last 7 days, Claude Code worked through 1.00 billion tokens for me.");
   expect(box.querySelectorAll(".u-model")).toHaveLength(1);
   expect(window.location.search).toBe("?period=7d");
   await click("All time");
@@ -65,9 +65,22 @@ it("opens the period that the address names", async () => {
 it("says whose work the numbers are when the sessions are narrowed down", async () => {
   await loaded();
   await click("Automated");
-  expect(box.querySelector("h1")!.textContent).toBe("In 2026 so far, my automated Claude Code and Codex jobs worked through 1.00 trillion tokens.");
+  expect(box.querySelector("h1")!.textContent).toBe("In 2026 so far, my automated Claude Code jobs worked through 1.00 trillion tokens.");
   expect(text()).toContain("$300,000");
   expect(text()).not.toContain("GPT-5.5");
+});
+
+it("names Antigravity once it did something, and says where a Claude model ran", async () => {
+  const more = { ...DATA, byModelDaily: [...DATA.byModelDaily,
+    { client: "antigravity", model: "gemini-4-neon", days: [["2026-12-22", 2e10, 5000, 0, 0]] },
+    { client: "antigravity", model: "claude-opus-5-6", days: [["2026-12-23", 1e9, 20, 0, 0]] },
+    { client: "something else", model: "x", days: [["2026-12-23", 9e15, 9e9, 0, 0]] }] };
+  await show(async () => ({ ok: true, json: async () => more }));
+  expect(box.querySelector("h1")!.textContent).toBe("In 2026 so far, Claude Code, Codex, and Antigravity worked through 5.02 trillion tokens for me.");
+  expect([...box.querySelectorAll(".u-key")].map((key) => key.textContent)).toEqual(["Claude Code80%", "Codex20%", "Antigravity<1%"]);
+  await click("7 days");
+  expect([...box.querySelectorAll(".u-model .u-name")].map((name) => name.textContent)).toContain("Gemini 4 Neon");
+  expect([...box.querySelectorAll(".u-model .u-name")].map((name) => name.textContent)).toContain("Opus 5.6 in Antigravity");
 });
 
 it("lists the models in the order of their first use", async () => {

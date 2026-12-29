@@ -2,6 +2,7 @@
 .u-page {
   --claude: #b45309;
   --codex: #2f6f9f;
+  --antigravity: #8f2a52;
   --cols: 11rem minmax(0, 1fr) 5.5rem 4.75rem;
   max-width: 68rem;
   margin: 0 auto;
@@ -12,9 +13,11 @@
 .u-page button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 rect.u-claude { fill: var(--claude); }
 rect.u-codex { fill: var(--codex); }
+rect.u-antigravity { fill: var(--antigravity); }
 rect.u-other { fill: #a39b8f; }
 line.u-claude { stroke: var(--claude); }
 line.u-codex { stroke: var(--codex); }
+line.u-antigravity { stroke: var(--antigravity); }
 
 /* Choices: words, with the chosen one underlined in ink */
 .u-top, .u-filters { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 2rem; }
@@ -54,6 +57,7 @@ line.u-codex { stroke: var(--codex); }
 .u-dot { flex: none; display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 2px; margin-right: 0.5rem; }
 .u-dot.u-claude { background: var(--claude); }
 .u-dot.u-codex { background: var(--codex); }
+.u-dot.u-antigravity { background: var(--antigravity); }
 .u-plot { position: relative; height: 236px; }
 .u-strip { display: block; width: 100%; overflow: visible; }
 .u-plot .u-strip { position: relative; }

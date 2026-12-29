@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import {
   addDays, byMonth, count, daysBetween, fold, modelName, money, monthsOf, periods, share, short, slotName, slotsOf, startingPeriod,
-  ticks, view,
+  CLIENTS, stackOf, ticks, toolsOf, view,
 } from "./usage";
 import type { Amount, ModelDay, Origin, Period, UsageData } from "./usage";
 
@@ -10,8 +10,8 @@ const day = fc.integer({ min: 0, max: 800 }).map((n) => addDays("2025-11-30", n)
 const amount = fc.integer({ min: 0, max: 5_000_000 });
 const days = fc.uniqueArray(fc.tuple(day, amount, amount, amount, amount), { selector: (entry) => entry[0], maxLength: 25 })
   .map((all) => all.map(([d, ...rest]) => [d, ...rest] as ModelDay));
-const MODELS = [["claude", "claude-opus-5-5"], ["claude", "claude-fable-5"], ["codex", "gpt-5.5"], ["codex", "gpt-6.3-astra"]];
-const usage = fc.tuple(fc.tuple(days, days, days, days), day).map(([lists, today]): UsageData => ({
+const MODELS = [["claude", "claude-opus-5-5"], ["claude", "claude-fable-5"], ["codex", "gpt-5.5"], ["codex", "gpt-6.3-astra"], ["antigravity", "gemini-4-neon"]];
+const usage = fc.tuple(fc.tuple(days, days, days, days, days), day).map(([lists, today]): UsageData => ({
   generatedAt: `${today}T12:00:00Z`,
   byModelDaily: MODELS.map(([client, model], i) => ({ client, model, days: lists[i] })),
 }));
@@ -46,7 +46,7 @@ describe("the figure", () => {
     fc.assert(fc.property(usage, stretch, fc.constantFrom(...ORIGINS), (data, period, origin) => {
       const shown = view(data, period, origin);
       shown.slots.forEach((_, i) => {
-        expect(sum(shown.rows.map((row) => row.slots[i]))).toEqual(sum([shown.bySlot.claude[i], shown.bySlot.codex[i]]));
+        expect(sum(shown.rows.map((row) => row.slots[i]))).toEqual(stackOf(shown, i));
       });
       for (const row of shown.rows) {
         expect(sum(row.slots)).toEqual({ cost: row.cost, tokens: row.tokens });
@@ -54,7 +54,9 @@ describe("the figure", () => {
         expect(row.slots[row.last].tokens).toBeGreaterThan(0);
       }
       expect(sum(shown.rows)).toEqual(shown.total);
-      expect(sum([shown.byClient.claude, shown.byClient.codex])).toEqual(shown.total);
+      expect(sum(Object.values(shown.byClient))).toEqual(shown.total);
+      expect(toolsOf(shown)).toEqual(CLIENTS.filter((client) => shown.rows.some((row) => row.client === client)));
+      for (const month of byMonth(data, period, origin)) expect(sum(Object.values(month.byClient))).toEqual(month.total);
       expect(sum(byMonth(data, period, origin).map((month) => month.total)).tokens).toBe(shown.total.tokens);
     }));
   });
@@ -113,10 +115,10 @@ describe("the periods", () => {
 it("names models as their makers do", () => {
   expect([
     "claude-opus-4-5-20251101", "claude-fable-5", "claude-opus-5-6", "claude-opus-5-5-fast", "gpt-5.6-sol", "gpt-5.4-mini",
-    "gpt-5.1-codex-max", "gpt-5", "codex-auto-review", "(unknown)",
+    "gpt-5.1-codex-max", "gpt-5", "codex-auto-review", "(unknown)", "gemini-4-neon",
   ].map(modelName)).toEqual([
     "Opus 4.5", "Fable 5", "Opus 5.6", "Opus 5.5 fast", "GPT-5.6 Sol", "GPT-5.4 mini", "GPT-5.1 Codex Max", "GPT-5",
-    "codex-auto-review", "Model not recorded",
+    "codex-auto-review", "Model not recorded", "Gemini 4 Neon",
   ]);
 });
 
