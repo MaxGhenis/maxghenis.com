@@ -37,8 +37,8 @@ function Choice<T extends string>({ label, options, value, onChange }: {
   );
 }
 
-const ago = (iso: string) => {
-  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
+const ago = (iso: string, now: number) => {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));
   if (minutes < 60) return minutes < 2 ? "just now" : `${minutes} minutes ago`;
   const hours = Math.floor(minutes / 60);
   return hours < 48 ? `${hours} hour${hours === 1 ? "" : "s"} ago` : `${Math.floor(hours / 24)} days ago`;
@@ -46,14 +46,20 @@ const ago = (iso: string) => {
 
 const periodName = (period: Period) => (/ days$/.test(period.label) ? `Last ${period.label}` : period.label);
 
-/** "In 2026 so far", "In the last 30 days", "Since November 30, 2025" */
-function when(period: Period, today: string): string {
+/**
+ * "In 2026 so far", "In the last 30 days", "Since November 30, 2025". `today` is the day of the numbers, and `clock` the
+ * reader's: just after New Year, the numbers can still be from the last evening of a year that is over.
+ */
+function when(period: Period, today: string, clock: string): string {
   if (period.id === "all") return `Since ${longDate(period.from)}`;
-  if (/^\d{4}$/.test(period.id)) return today <= period.to ? `In ${period.id} so far` : `In ${period.id}`;
+  if (/^\d{4}$/.test(period.id)) {
+    if (today > period.to) return `In ${period.id}`;
+    return clock <= period.to ? `In ${period.id} so far` : `In ${period.id}, as of ${longDate(today).replace(/, \d+$/, "")}`;
+  }
   return `In the last ${period.label}`;
 }
 
-function Headline({ view, origin, today }: { view: View; origin: Origin; today: string }) {
+function Headline({ view, origin, today, clock }: { view: View; origin: Origin; today: string; clock: string }) {
   const tools = listed.format(toolsOf(view).map(inText));
   const who = {
     all: `${tools || "my agents"} worked through`,
@@ -63,7 +69,7 @@ function Headline({ view, origin, today }: { view: View; origin: Origin; today: 
   return (
     <header className="u-head">
       <h1>
-        {when(view.period, today)}, {who} {count(view.total.tokens)} tokens{origin === "all" ? " for me" : ""}.
+        {when(view.period, today, clock)}, {who} {count(view.total.tokens)} tokens{origin === "all" ? " for me" : ""}.
       </h1>
       {view.total.cost > 0 && (
         <p>At list prices that comes to {money(view.total.cost)}. I pay a fraction of that, mostly for flat subscriptions.</p>
@@ -114,7 +120,7 @@ function Strip({ levels, height, use, growing }: {
   );
 }
 
-function Figure({ view, measure }: { view: View; measure: Measure }) {
+function Figure({ view, measure, clock }: { view: View; measure: Measure; clock: string }) {
   const [at, setAt] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const plot = useRef<HTMLDivElement>(null);
@@ -173,15 +179,17 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
   };
   const lastUsed = Math.max(...view.rows.map((row) => row.last), 0);
   const press = (event: KeyboardEvent) => {
-    const from = index ?? lastUsed + 1;
-    const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: end }[event.key];
+    const to = { ArrowLeft: index === null ? lastUsed : index - 1, ArrowRight: (index ?? lastUsed) + 1, Home: 0, End: end }[event.key];
     if (event.key === "Escape") setAt(null);
     if (to === undefined) return;
     event.preventDefault();
     setAt(Math.min(end, Math.max(0, to)));
   };
   const slot = index === null ? null : view.slots[index];
-  const named = slot && slotName(slot) + (index === view.growing ? " so far" : "");
+  // The numbers can be older than the last midnight. Then their last slot is over, but they don't cover all of it.
+  const last = view.growing === null ? null : view.slots[view.growing];
+  const soFar = last && clock <= last.to ? " so far" : ", incomplete";
+  const named = slot && slotName(slot) + (index === view.growing ? soFar : "");
   const axis = axisOf(view.slots);
   const whole = index === null ? view.total : stackOf(view, index);
   const part = (client: Client) => share((index === null ? view.byClient[client] : view.bySlot[client][index])[measure], whole[measure]);
@@ -247,8 +255,8 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
       <div className="u-row u-axis u-share" aria-hidden="true">
         <span className="u-name">Each model</span>
         <span>Share of the {view.by}</span>
-        {view.growing !== null && stacked[view.growing] > 0 && (
-          <span className="u-note"><i />{view.by === "day" ? "Today" : "This week"} so far</span>
+        {last && stacked[view.growing!] > 0 && (
+          <span className="u-note"><i />{view.by === "week" && soFar === " so far" ? "This week" : slotName(last)}{soFar}</span>
         )}
       </div>
       <div role="list" aria-label="Models, in the order I first used them">
@@ -349,10 +357,10 @@ function About({ data }: { data: UsageData }) {
         </p>
         <p>
           Tokens are everything the models read and wrote. More than nine in ten are earlier context that a model reads
-          again at each step. Dollars are what the same tokens would cost at each model&apos;s{" "}
+          again at each step. Days begin at midnight UTC. Dollars are what the same tokens would cost at each model&apos;s{" "}
           <a href="https://github.com/MaxGhenis/usage-data/blob/main/extract.py">public API price</a> on that day.
           {unpriced.length > 0 && (
-            <> No public price exists for {unpriced.map((model) => model.model).join(" and ")}, so {unpriced.length === 1 ? "it counts" : "they count"} as $0.</>
+            <> The script has no price for {listed.format(unpriced.map((model) => model.model))}, so {unpriced.length === 1 ? "it counts" : "they count"} as $0.</>
           )}
         </p>
         {first && (
@@ -386,22 +394,18 @@ function ordinal(n: number) {
   return `${n}${end}`;
 }
 
-/** Counts on by itself, also while the numbers don't load. */
-function Fresh({ since }: { since: string }) {
-  const [, again] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => again((n) => n + 1), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return <span className="u-fresh">Updated {ago(since)}</span>;
-}
-
 export default function UsagePage() {
   const [data, setData] = useState<UsageData | null>(null);
   const [failed, setFailed] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [measure, setMeasure] = useState<Measure>("cost");
   const [origin, setOrigin] = useState<Origin>("all");
+  // The clock goes on, also while the numbers don't load.
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let gone = false;
@@ -427,6 +431,7 @@ export default function UsagePage() {
 
   const all = useMemo(() => (data ? periods(data) : []), [data]);
   const today = data?.generatedAt.slice(0, 10) ?? "";
+  const clock = new Date(now).toISOString().slice(0, 10);
   const id = chosen ?? (all.length ? startingPeriod(all, new URLSearchParams(window.location.search).get("period"), today) : "");
   const period = all.find((one) => one.id === id) ?? all[0];
   const view = useMemo(() => (data && period ? viewOf(data, period, origin) : null), [data, period, origin]);
@@ -452,14 +457,14 @@ export default function UsagePage() {
     <div className="u-page">
       <div className="u-top">
         <Choice label="Period" options={all.map((one) => [one.id, one.label])} value={period.id} onChange={choose} />
-        <Fresh since={data.generatedAt} />
+        <span className="u-fresh">Updated {ago(data.generatedAt, now)}</span>
       </div>
-      <Headline view={view} origin={origin} today={today} />
+      <Headline view={view} origin={origin} today={today} clock={clock} />
       <div className="u-filters">
         <Choice label="Which sessions" options={ORIGINS} value={origin} onChange={setOrigin} />
         <Choice label="Height of the bars" options={MEASURES} value={measure} onChange={setMeasure} />
       </div>
-      {view.rows.length ? <Figure view={view} measure={measure} /> : <p className="u-none">No usage in this period.</p>}
+      {view.rows.length ? <Figure view={view} measure={measure} clock={clock} /> : <p className="u-none">No usage in this period.</p>}
       <Told view={view} origin={origin} />
       <Months data={data} period={period} origin={origin} />
       <About data={data} />

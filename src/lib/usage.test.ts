@@ -94,7 +94,7 @@ const known = (first: string, now: string): UsageData => ({
 it("leaves out what is damaged or hasn't happened yet, and nothing else", () => {
   fc.assert(fc.property(usage, (data) => {
     const today = data.generatedAt.slice(0, 10);
-    const bad = ["x", null, [1, 2], ["2026-13-45", 1, 1, 1, 1], ["2026-01-01", 1, 1, 1], ["2026-01-01", -5, 1, 1, 1], ["2026-01-01", NaN, 1, 1, 1]];
+    const bad = ["x", null, [1, 2], ["2026-13-45", 1, 1, 1, 1], {}, ["2026-02-29", 1, 1, 1, 1], ["2026-01-01", 1, 1, 1], ["2026-01-01", -5, 1, 1, 1], ["2026-01-01", NaN, 1, 1, 1]];
     const damaged = [...data.byModelDaily.map((row) => ({ ...row, days: [...row.days, ...bad] })), null, "x", { client: "codex", model: "none" }];
     const clean = read({ ...data, byModelDaily: damaged })!;
     expect(clean.byModelDaily.filter((row) => row.model !== "none")).toEqual(

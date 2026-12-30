@@ -14,7 +14,7 @@ const DATA: UsageData = {
     { client: "codex", model: "gpt-5.5", days: [["2025-11-30", 5e9, 1000, 0, 0], ["2026-05-04", 1e12, 300_000, 0, 0]] },
   ],
   pricing: { unpriced: [{ client: "codex", model: "codex-auto-review", tokens: 5 }] },
-  leaderboards: { tokscale: { url: "https://tokscale.ai/u/MaxGhenis", users: 2790, rank: { allTime: 8 } } },
+  leaderboards: { tokscale: { url: "https://tokscale.ai/u/MaxGhenis", users: 2790, rank: { allTime: 8 }, asOf: "2026-12-28" } },
 };
 
 let root: Root;
@@ -28,7 +28,11 @@ const show = async (answer: () => Promise<unknown>) => {
 };
 const loaded = () => show(async () => ({ ok: true, json: async () => DATA }));
 
+// The reader's clock. Only the clock is held: timers run as usual.
+const clock = (now: string) => vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(now) });
+
 beforeEach(() => {
+  clock("2026-12-28T10:05:00Z");
   window.history.replaceState(null, "", "/usage");
   box = document.body.appendChild(document.createElement("div"));
   root = createRoot(box);
@@ -37,6 +41,7 @@ afterEach(() => {
   act(() => root.unmount());
   box.remove();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 it("opens with the calendar year, without the days before it", async () => {
@@ -110,18 +115,60 @@ it("draws only the week that isn't over in a lighter color, and says so", async 
   expect(box.querySelectorAll(".u-model .u-growing")).toHaveLength(0);
   expect(box.querySelector(".u-note")!.textContent).toBe("This week so far");
   await click("7 days");
-  expect(box.querySelector(".u-note")!.textContent).toBe("Today so far");
+  expect(box.querySelector(".u-note")!.textContent).toBe("Mon, Dec 28 so far");
 });
 
 it("draws a year that is over in full color", async () => {
+  clock("2027-01-04T10:05:00Z");
   await show(async () => ({ ok: true, json: async () => ({ ...DATA, generatedAt: "2027-01-04T10:00:00Z" }) }));
   expect(button("2026").getAttribute("aria-pressed")).toBe("true");
   expect(box.querySelectorAll(".u-growing")).toHaveLength(0);
   expect(box.querySelector(".u-note")).toBeNull();
 });
 
-const at = (generatedAt: string, more: object = {}) => async () => ({ ok: true, json: async () => ({ ...DATA, generatedAt, ...more }) });
+const at = (generatedAt: string, more: object = {}, read = generatedAt) => {
+  clock(read);
+  return async () => ({ ok: true, json: async () => ({ ...DATA, generatedAt, ...more }) });
+};
 const slider = () => box.querySelector<HTMLElement>("[role=slider]")!;
+
+it("doesn't take the last evening's numbers for today's, this week's or this year's", async () => {
+  const late = { byModelDaily: [...DATA.byModelDaily, { client: "codex", model: "gpt-6.3-astra", days: [["2026-12-31", 1e9, 700, 0, 0]] }] };
+  const first = () => box.querySelector("h1")!.textContent!.split(", Claude")[0];
+  await show(at("2026-12-31T23:40:00Z", late));
+  expect(first()).toBe("In 2026 so far");
+  expect(box.querySelector(".u-note")!.textContent).toBe("This week so far");
+  act(() => root.render(null));
+  await show(at("2026-12-31T23:40:00Z", late, "2027-01-01T00:05:00Z"));
+  expect(first()).toBe("In 2026, as of December 31");
+  expect(box.querySelector(".u-note")!.textContent).toBe("Dec 28 to 31, incomplete");
+  await click("7 days");
+  expect(box.querySelector(".u-note")!.textContent).toBe("Thu, Dec 31, incomplete");
+  await act(async () => { slider().dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })); });
+  expect(slider().getAttribute("aria-valuetext")).toMatch(/^Thu, Dec 31, incomplete: \$700/);
+});
+
+it("shows a rank only while it is current", async () => {
+  const rank = (asOf: unknown) => ({ leaderboards: { tokscale: { url: "https://tokscale.ai/u/MaxGhenis", users: 252, rank: { allTime: 8 }, asOf } } });
+  for (const [asOf, shown] of [["2026-12-28", true], ["2026-12-27", true], ["2026-05-31", false], [null, false]] as const) {
+    await show(at("2026-12-28T10:00:00Z", rank(asOf)));
+    expect(text().includes("8th of 252 all-time")).toBe(shown);
+    expect(text()).toContain("Tokscale");
+    act(() => root.render(null));
+  }
+});
+
+it("moves one day at a time from the last day with use", async () => {
+  await show(at("2026-12-30T10:00:00Z"));
+  await click("7 days");
+  const press = (key: string) => act(async () => { slider().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
+  const start = Number(slider().getAttribute("aria-valuenow"));
+  await press("ArrowRight");
+  expect(Number(slider().getAttribute("aria-valuenow"))).toBe(start + 1);
+  await press("Escape");
+  await press("ArrowLeft");
+  expect(Number(slider().getAttribute("aria-valuenow"))).toBe(start);
+});
 
 it("can't pick a week that hasn't come yet", async () => {
   await show(at("2026-12-10T10:00:00Z"));

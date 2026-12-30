@@ -13,7 +13,7 @@ export type UsageData = {
   byModelDaily: ModelDays[];
   pricing?: { unpriced?: { client: string; model: string; tokens: number }[] };
   leaderboards?: {
-    tokscale?: { url: string; users?: number; rank?: { week?: number; month?: number; allTime?: number } };
+    tokscale?: { url: string; asOf?: string | null; users?: number; rank?: { week?: number; month?: number; allTime?: number } };
     straude?: { url: string };
   };
 };
@@ -67,7 +67,9 @@ const add = (into: Amount, tokens: number, cost: number) => {
 const clientOf = (name: string): Client => CLIENTS.find((client) => client === name) ?? "other";
 const perClient = <T>(make: () => T) => Object.fromEntries(CLIENTS.map((client) => [client, make()])) as Record<Client, T>;
 
-const isDay = (text: unknown): text is string => typeof text === "string" && /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(time(text));
+/** Also false for February 30, which Date.parse takes for a day in March. */
+const isDay = (text: unknown): text is string =>
+  typeof text === "string" && /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(time(text)) && iso(time(text)) === text;
 const isAmount = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
 const listOf = (value: unknown): any[] => (Array.isArray(value) ? value.filter((one) => one && typeof one === "object") : []);
 
@@ -84,10 +86,17 @@ export function read(raw: any): UsageData | null {
     byModelDaily: listOf(raw.byModelDaily)
       .filter((row) => typeof row.client === "string" && typeof row.model === "string")
       .map(({ client, model, days }) => ({
-        client, model, days: listOf(days).filter(([day, ...amounts]) => isDay(day) && day <= today && amounts.length === 4 && amounts.every(isAmount)),
+        client, model, days: listOf(days).filter((entry): entry is ModelDay => {
+          if (!Array.isArray(entry)) return false;
+          const [day, ...amounts] = entry;
+          return isDay(day) && day <= today && amounts.length === 4 && amounts.every(isAmount);
+        }),
       })),
     pricing: { unpriced: listOf(raw.pricing?.unpriced).filter((one) => typeof one.model === "string") },
-    leaderboards: typeof board?.url === "string" && board.url.startsWith("https://") ? { tokscale: board } : undefined,
+    // When the leaderboard doesn't answer, the file holds an old rank with its old date. That one isn't shown.
+    leaderboards: typeof board?.url === "string" && board.url.startsWith("https://")
+      ? { tokscale: isDay(board.asOf) && board.asOf >= addDays(today, -2) ? board : { url: board.url } }
+      : undefined,
   };
 }
 
