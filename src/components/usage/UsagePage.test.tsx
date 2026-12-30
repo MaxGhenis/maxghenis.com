@@ -144,14 +144,20 @@ it("doesn't take the last evening's numbers for today's, this week's or this yea
   expect(box.querySelector(".u-note")!.textContent).toBe("Dec 28 to 31, incomplete");
   await click("7 days");
   expect(box.querySelector(".u-note")!.textContent).toBe("Thu, Dec 31, incomplete");
+  expect(first()).toBe("In the 7 days to December 31");
+  expect(box.querySelector(".u-axis > .u-name")!.textContent).toBe("7 days to December 31");
   await act(async () => { slider().dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })); });
   expect(slider().getAttribute("aria-valuetext")).toMatch(/^Thu, Dec 31, incomplete: \$700/);
+  await click("All time");
+  expect(first()).toBe("Since November 30, 2025");
 });
 
 it("shows a rank only while it is current", async () => {
   const rank = (asOf: unknown) => ({ leaderboards: { tokscale: { url: "https://tokscale.ai/u/MaxGhenis", users: 252, rank: { allTime: 8 }, asOf } } });
-  for (const [asOf, shown] of [["2026-12-28", true], ["2026-12-27", true], ["2026-05-31", false], [null, false]] as const) {
-    await show(at("2026-12-28T10:00:00Z", rank(asOf)));
+  for (const [asOf, shown, read] of [
+    ["2026-12-28", true], ["2026-12-27", true], ["2026-05-31", false], [null, false], ["2026-12-28", false, "2027-01-06T10:00:00Z"],
+  ] as const) {
+    await show(at("2026-12-28T10:00:00Z", rank(asOf), read));
     expect(text().includes("8th of 252 all-time")).toBe(shown);
     expect(text()).toContain("Tokscale");
     act(() => root.render(null));

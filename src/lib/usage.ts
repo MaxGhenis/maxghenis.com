@@ -93,9 +93,8 @@ export function read(raw: any): UsageData | null {
         }),
       })),
     pricing: { unpriced: listOf(raw.pricing?.unpriced).filter((one) => typeof one.model === "string") },
-    // When the leaderboard doesn't answer, the file holds an old rank with its old date. That one isn't shown.
     leaderboards: typeof board?.url === "string" && board.url.startsWith("https://")
-      ? { tokscale: isDay(board.asOf) && board.asOf >= addDays(today, -2) ? board : { url: board.url } }
+      ? { tokscale: isDay(board.asOf) ? board : { url: board.url } }
       : undefined,
   };
 }

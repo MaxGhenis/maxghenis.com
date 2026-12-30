@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import {
-  axisOf, byMonth, CLIENTS, count, fold, longDate, longDay, money, monthName, periods, read, share, short, slotName, span,
+  addDays, axisOf, byMonth, CLIENTS, count, fold, longDate, longDay, money, monthName, periods, read, share, short, slotName, span,
   stackOf, startingPeriod, ticks, toolsOf, view as viewOf,
 } from "../../lib/usage";
 import type { Amount, Client, Measure, Origin, Period, Row, UsageData, View } from "../../lib/usage";
@@ -44,19 +44,21 @@ const ago = (iso: string, now: number) => {
   return hours < 48 ? `${hours} hour${hours === 1 ? "" : "s"} ago` : `${Math.floor(hours / 24)} days ago`;
 };
 
-const periodName = (period: Period) => (/ days$/.test(period.label) ? `Last ${period.label}` : period.label);
+const monthDay = (day: string) => longDate(day).replace(/, \d+$/, "");
 
-/**
- * "In 2026 so far", "In the last 30 days", "Since November 30, 2025". `today` is the day of the numbers, and `clock` the
- * reader's: just after New Year, the numbers can still be from the last evening of a year that is over.
- */
+// In what follows, `today` is the day of the numbers and `clock` the reader's day. Just after midnight, or while the
+// numbers don't load, the numbers end on an earlier day. Then "the last 7 days" gets its date.
+const periodName = (period: Period, clock: string) =>
+  !/ days$/.test(period.label) ? period.label : clock <= period.to ? `Last ${period.label}` : `${period.label} to ${monthDay(period.to)}`;
+
+/** "In 2026 so far", "In the last 30 days", "Since November 30, 2025" */
 function when(period: Period, today: string, clock: string): string {
   if (period.id === "all") return `Since ${longDate(period.from)}`;
   if (/^\d{4}$/.test(period.id)) {
     if (today > period.to) return `In ${period.id}`;
-    return clock <= period.to ? `In ${period.id} so far` : `In ${period.id}, as of ${longDate(today).replace(/, \d+$/, "")}`;
+    return clock <= period.to ? `In ${period.id} so far` : `In ${period.id}, as of ${monthDay(today)}`;
   }
-  return `In the last ${period.label}`;
+  return clock <= period.to ? `In the last ${period.label}` : `In the ${period.label} to ${monthDay(period.to)}`;
 }
 
 function Headline({ view, origin, today, clock }: { view: View; origin: Origin; today: string; clock: string }) {
@@ -210,7 +212,7 @@ function Figure({ view, measure, clock }: { view: View; measure: Measure; clock:
       </div>
 
       <div className="u-row u-axis">
-        <span className="u-name">{named ?? periodName(view.period)}</span>
+        <span className="u-name">{named ?? periodName(view.period, clock)}</span>
         <div className="u-months" aria-hidden="true">
           {axis.map(({ slot: i, label }, m) => {
             const next = axis[m + 1]?.slot ?? n;
@@ -341,9 +343,11 @@ function Months({ data, period, origin }: { data: UsageData; period: Period; ori
   );
 }
 
-function About({ data }: { data: UsageData }) {
+function About({ data, clock }: { data: UsageData; clock: string }) {
   const first = span(data)?.first;
   const board = data.leaderboards?.tokscale;
+  // When the leaderboard doesn't answer, usage.json holds an old rank with its old date. That one isn't shown.
+  const rank = (board?.asOf ?? "") >= addDays(clock, -2) ? board?.rank?.allTime : undefined;
   const unpriced = data.pricing?.unpriced ?? [];
   return (
     <div className="u-about">
@@ -377,7 +381,7 @@ function About({ data }: { data: UsageData }) {
           {board && (
             <li>
               <a href={board.url}>Tokscale</a>
-              {board.rank?.allTime && <span>{ordinal(board.rank.allTime)}{board.users ? ` of ${board.users.toLocaleString("en-US")}` : ""} all-time</span>}
+              {rank && <span>{ordinal(rank)}{board.users ? ` of ${board.users.toLocaleString("en-US")}` : ""} all-time</span>}
             </li>
           )}
           <li><a href="https://straude.com/u/maxghenis">Straude</a></li>
@@ -467,7 +471,7 @@ export default function UsagePage() {
       {view.rows.length ? <Figure view={view} measure={measure} clock={clock} /> : <p className="u-none">No usage in this period.</p>}
       <Told view={view} origin={origin} />
       <Months data={data} period={period} origin={origin} />
-      <About data={data} />
+      <About data={data} clock={clock} />
     </div>
   );
 }
