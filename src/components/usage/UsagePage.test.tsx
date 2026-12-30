@@ -70,15 +70,16 @@ it("says whose work the numbers are when the sessions are narrowed down", async 
   expect(text()).not.toContain("GPT-5.5");
 });
 
-it("names Antigravity once it did something, and says where a Claude model ran", async () => {
+it("names every tool that did something, unknown ones together, and says where a Claude model ran", async () => {
   const more = { ...DATA, byModelDaily: [...DATA.byModelDaily,
-    { client: "antigravity", model: "gemini-4-neon", days: [["2026-12-22", 2e10, 5000, 0, 0]] },
+    { client: "antigravity", model: "gemini-4-neon", days: [["2026-12-22", 2e10, 50_000, 0, 0]] },
     { client: "antigravity", model: "claude-opus-5-6", days: [["2026-12-23", 1e9, 20, 0, 0]] },
-    { client: "something else", model: "x", days: [["2026-12-23", 9e15, 9e9, 0, 0]] }] };
+    { client: "something else", model: "x", days: [["2026-12-23", 1e12, 500_000, 0, 0]] }] };
   await show(async () => ({ ok: true, json: async () => more }));
-  expect(box.querySelector("h1")!.textContent).toBe("In 2026 so far, Claude Code, Codex, and Antigravity worked through 5.02 trillion tokens for me.");
-  expect([...box.querySelectorAll(".u-key")].map((key) => key.textContent)).toEqual(["Claude Code80%", "Codex20%", "Antigravity<1%"]);
+  expect(box.querySelector("h1")!.textContent).toBe("In 2026 so far, Claude Code, Codex, Antigravity, and other tools worked through 6.02 trillion tokens for me.");
+  expect([...box.querySelectorAll(".u-key")].map((key) => key.textContent)).toEqual(["Claude Code59%", "Codex15%", "Antigravity2%", "Other tools24%"]);
   await click("7 days");
+  await click("2 more models");
   expect([...box.querySelectorAll(".u-model .u-name")].map((name) => name.textContent)).toContain("Gemini 4 Neon");
   expect([...box.querySelectorAll(".u-model .u-name")].map((name) => name.textContent)).toContain("Opus 5.6 in Antigravity");
 });
@@ -95,12 +96,107 @@ it("shows one week with the arrow keys, and the whole period again after Escape"
   const cells = () => [...box.querySelectorAll(".u-total > .u-num")].map((cell) => cell.textContent);
   expect(cells()).toEqual(["$1.5M", "5.0T"]);
   await press("ArrowLeft");
-  expect(slider.getAttribute("aria-valuetext")).toBe("Dec 28 to 31: $500, 1.00 billion tokens");
+  expect(slider.getAttribute("aria-valuetext")).toBe("Dec 28 to 31 so far: $500, 1.00 billion tokens. By list price: Claude Code 100%, Codex 0%");
   expect(cells()).toEqual(["$500", "1.0B"]);
   await press("ArrowLeft");
   expect(cells()).toEqual(["$1.2M", "4.0T"]);
   await press("Escape");
   expect(cells()).toEqual(["$1.5M", "5.0T"]);
+});
+
+it("draws only the week that isn't over in a lighter color, and says so", async () => {
+  await loaded();
+  expect(box.querySelectorAll(".u-total .u-growing")).toHaveLength(1);
+  expect(box.querySelectorAll(".u-model .u-growing")).toHaveLength(0);
+  expect(box.querySelector(".u-note")!.textContent).toBe("This week so far");
+  await click("7 days");
+  expect(box.querySelector(".u-note")!.textContent).toBe("Today so far");
+});
+
+it("draws a year that is over in full color", async () => {
+  await show(async () => ({ ok: true, json: async () => ({ ...DATA, generatedAt: "2027-01-04T10:00:00Z" }) }));
+  expect(button("2026").getAttribute("aria-pressed")).toBe("true");
+  expect(box.querySelectorAll(".u-growing")).toHaveLength(0);
+  expect(box.querySelector(".u-note")).toBeNull();
+});
+
+const at = (generatedAt: string, more: object = {}) => async () => ({ ok: true, json: async () => ({ ...DATA, generatedAt, ...more }) });
+const slider = () => box.querySelector<HTMLElement>("[role=slider]")!;
+
+it("can't pick a week that hasn't come yet", async () => {
+  await show(at("2026-12-10T10:00:00Z"));
+  const last = slider().getAttribute("aria-valuemax");
+  for (const key of ["End", "ArrowRight", "ArrowRight"]) {
+    await act(async () => { slider().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
+  }
+  expect(slider().getAttribute("aria-valuenow")).toBe(last);
+  expect(slider().getAttribute("aria-valuetext")).toMatch(/^Dec 7 to 13 so far/);
+});
+
+it("picks a week by a tap, but not by a scroll or by the button for the other models", async () => {
+  const models = [1, 2, 3].map((n) => ({ client: "codex", model: `gpt-5.${n}`, days: [["2026-02-02", 1, 0.01, 0, 0]] }));
+  await show(at("2026-12-28T10:00:00Z", { byModelDaily: [...DATA.byModelDaily, ...models] }));
+  const plot = box.querySelector<HTMLElement>(".u-band > div")!;
+  plot.getBoundingClientRect = () => ({ left: 0, width: 530 }) as DOMRect;   // 53 weeks, ten pixels each
+  const point = (target: Element, type: string, x: number, y = 0) => act(async () => {
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, pointerType: "touch", clientX: x, clientY: y }));
+  });
+  const shown = () => box.querySelector(".u-axis > .u-name")!.textContent;
+  const row = box.querySelector(".u-model")!;
+  await point(row, "pointerdown", 515); await point(row, "pointerup", 515, 80);
+  expect(shown()).toBe("2026");
+  await point(row, "pointerdown", 515); await point(row, "pointercancel", 515); await point(row, "pointerup", 515);
+  expect(shown()).toBe("2026");
+  const more = box.querySelector<HTMLButtonElement>(".u-rest button")!;
+  await point(more, "pointerdown", 515); await point(more, "pointerup", 515);
+  expect(shown()).toBe("2026");
+  await point(row, "pointerdown", 515); await point(row, "pointerup", 517, 3);
+  expect(shown()).toBe("Dec 21 to 27");
+  await point(row, "pointerdown", 515); await point(row, "pointerup", 515);
+  expect(shown()).toBe("2026");
+});
+
+it("keeps the focus on the button that shows and hides the other models", async () => {
+  const models = [1, 2, 3].map((n) => ({ client: "codex", model: `gpt-5.${n}`, days: [["2026-02-02", 1, 0.01, 0, 0]] }));
+  await show(at("2026-12-28T10:00:00Z", { byModelDaily: [...DATA.byModelDaily, ...models] }));
+  button("3 more models").focus();
+  await click("3 more models");
+  expect(document.activeElement).toBe(button("Show fewer models"));
+  expect(document.activeElement!.getAttribute("aria-expanded")).toBe("true");
+  await click("Show fewer models");
+  expect(document.activeElement).toBe(button("3 more models"));
+});
+
+it("compares with what I pay only if there is a price", async () => {
+  await show(at("2027-01-01T10:00:00Z"));
+  await click("2027");
+  expect(text()).toContain("No usage in this period.");
+  expect(text()).not.toContain("a fraction of");
+  await click("2026");
+  expect(text()).toContain("I pay a fraction of that");
+});
+
+it("goes on counting the minutes while the numbers don't load", async () => {
+  vi.useFakeTimers({ now: Date.parse("2026-12-28T10:05:00Z") });
+  try {
+    await loaded();
+    expect(text()).toContain("Updated 5 minutes ago");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(20 * 60_000); });
+    expect(text()).toContain("Updated 25 minutes ago");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("survives a file with damaged or missing parts", async () => {
+  for (const unpriced of ["codex-auto-review", [null, 1, "x"], {}]) {
+    await show(at("2026-12-28T10:00:00Z", { pricing: { unpriced }, leaderboards: { tokscale: "x" } }));
+    expect(box.querySelector("h1")!.textContent).toContain("5.00 trillion");
+    act(() => root.render(null));
+  }
+  await show(at("2026-12-28T10:00:00Z", { byModelDaily: [] }));
+  expect(text()).toBe("No usage yet.");
 });
 
 it("says so when the numbers don't load", async () => {

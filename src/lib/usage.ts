@@ -21,8 +21,8 @@ export type UsageData = {
 export type Origin = "all" | "human" | "automated";
 export type Measure = "cost" | "tokens";
 export type Amount = { cost: number; tokens: number };
-/** The tools, in the order of the chart's layers, from the bottom up. */
-export const CLIENTS = ["claude", "codex", "antigravity"] as const;
+/** The tools, in the order of the chart's layers, from the bottom up. "other" holds any that the data names later. */
+export const CLIENTS = ["claude", "codex", "antigravity", "other"] as const;
 export type Client = (typeof CLIENTS)[number];
 export type Period = { id: string; label: string; from: string; to: string };
 /** One bar: a day, or a week that the period may cut short. */
@@ -33,12 +33,16 @@ export type Row = Amount & {
   client: Client;
   first: number;
   last: number;
+  /** From the first to the last day of use in this period. */
+  days: number;
   slots: Amount[];
 };
 export type View = {
   period: Period;
   by: "day" | "week";
   slots: Slot[];
+  /** The slot that the data ends in and that isn't over yet, so its bar is still growing. */
+  growing: number | null;
   /** Models in the order I first used them. */
   rows: Row[];
   total: Amount;
@@ -60,8 +64,32 @@ const add = (into: Amount, tokens: number, cost: number) => {
   into.tokens += tokens;
   into.cost += cost;
 };
-const isClient = (name: string): name is Client => (CLIENTS as readonly string[]).includes(name);
+const clientOf = (name: string): Client => CLIENTS.find((client) => client === name) ?? "other";
 const perClient = <T>(make: () => T) => Object.fromEntries(CLIENTS.map((client) => [client, make()])) as Record<Client, T>;
+
+const isDay = (text: unknown): text is string => typeof text === "string" && /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(time(text));
+const isAmount = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
+const listOf = (value: unknown): any[] => (Array.isArray(value) ? value.filter((one) => one && typeof one === "object") : []);
+
+/**
+ * usage.json as the page uses it, or null if it isn't that file. What is damaged is left out, so one bad entry can't
+ * take the page down, and so is a day after the file was made: nothing can have happened there yet.
+ */
+export function read(raw: any): UsageData | null {
+  if (typeof raw?.generatedAt !== "string" || !isDay(raw.generatedAt.slice(0, 10)) || !Array.isArray(raw.byModelDaily)) return null;
+  const today = raw.generatedAt.slice(0, 10);
+  const board = raw.leaderboards?.tokscale;
+  return {
+    generatedAt: raw.generatedAt,
+    byModelDaily: listOf(raw.byModelDaily)
+      .filter((row) => typeof row.client === "string" && typeof row.model === "string")
+      .map(({ client, model, days }) => ({
+        client, model, days: listOf(days).filter(([day, ...amounts]) => isDay(day) && day <= today && amounts.length === 4 && amounts.every(isAmount)),
+      })),
+    pricing: { unpriced: listOf(raw.pricing?.unpriced).filter((one) => typeof one.model === "string") },
+    leaderboards: typeof board?.url === "string" && board.url.startsWith("https://") ? { tokscale: board } : undefined,
+  };
+}
 
 /** The first and the last day with any use. */
 export function span(data: UsageData): { first: string; last: string } | null {
@@ -83,8 +111,7 @@ export function span(data: UsageData): { first: string; last: string } | null {
 export function periods(data: UsageData): Period[] {
   const known = span(data);
   if (!known) return [];
-  const today = data.generatedAt.slice(0, 10);
-  const end = known.last > today ? known.last : today;
+  const end = data.generatedAt.slice(0, 10);
   const years: Period[] = [];
   for (let year = Number(end.slice(0, 4)); known.first <= `${year}-01-07`; year--) {
     years.push({ id: String(year), label: String(year), from: `${year}-01-01`, to: `${year}-12-31` });
@@ -150,13 +177,15 @@ export function view(data: UsageData, period: Period, origin: Origin): View {
   const active = new Set<string>();
   const rows: (Row & { since: string })[] = [];
 
-  for (const { client, model, days } of data.byModelDaily) {
-    if (!isClient(client)) continue;
+  for (const { client: tool, model, days } of data.byModelDaily) {
+    const client = clientOf(tool);
     const row = {
       // Antigravity runs Claude models too. Those rows say where, because Claude Code has the same names.
-      key: `${client}/${model}`, name: modelName(model) + (client === "antigravity" && model.startsWith("claude-") ? " in Antigravity" : ""), client,
-      ...nothing(), first: -1, last: -1, slots: empty(), since: "",
+      key: `${tool}/${model}`, name: modelName(model) + (client === "antigravity" && model.startsWith("claude-") ? " in Antigravity" : ""), client,
+      ...nothing(), first: -1, last: -1, days: 0, slots: empty(), since: "",
     };
+    let from = "";
+    let to = "";
     for (const [day, humanTokens, humanCost, autoTokens, autoCost] of days) {
       if (humanTokens + autoTokens > 0 && (!row.since || day < row.since)) row.since = day;
       const i = slotOf.get(day);
@@ -169,10 +198,12 @@ export function view(data: UsageData, period: Period, origin: Origin): View {
       for (const amount of [row, row.slots[i], bySlot[row.client][i], byClient[row.client], total]) add(amount, tokens, cost);
       if (row.first < 0 || i < row.first) row.first = i;
       if (i > row.last) row.last = i;
+      if (!from || day < from) from = day;
+      if (day > to) to = day;
       active.add(day);
       perDay.set(day, (perDay.get(day) ?? 0) + cost);
     }
-    if (row.tokens > 0) rows.push(row);
+    if (row.tokens > 0) rows.push({ ...row, days: daysBetween(from, to) });
   }
   rows.sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : b.cost - a.cost));
 
@@ -180,8 +211,9 @@ export function view(data: UsageData, period: Period, origin: Origin): View {
   for (const [day, cost] of perDay) if (cost > 0 && (!busiest || cost > busiest.cost)) busiest = { day, cost };
   const today = data.generatedAt.slice(0, 10);
   const until = today < period.to ? today : period.to;
+  const growing = slots.findIndex((slot) => slot.from <= today && today <= slot.to);
   return {
-    period, by, slots, rows: rows.map(({ since: _, ...row }) => row), total, bySlot, byClient, byOrigin,
+    period, by, slots, growing: growing < 0 ? null : growing, rows: rows.map(({ since: _, ...row }) => row), total, bySlot, byClient, byOrigin,
     days: Math.max(daysBetween(period.from, until), active.size), activeDays: active.size, busiest,
   };
 }
@@ -228,8 +260,8 @@ export type MonthRow = { month: string; byClient: Record<Client, Amount>; total:
 /** The period month by month, newest last. */
 export function byMonth(data: UsageData, period: Period, origin: Origin): MonthRow[] {
   const months = new Map<string, MonthRow>();
-  for (const { client, days } of data.byModelDaily) {
-    if (!isClient(client)) continue;
+  for (const { client: tool, days } of data.byModelDaily) {
+    const client = clientOf(tool);
     for (const [day, humanTokens, humanCost, autoTokens, autoCost] of days) {
       if (day < period.from || day > period.to) continue;
       const month = day.slice(0, 7);

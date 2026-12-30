@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import {
-  addDays, byMonth, count, daysBetween, fold, modelName, money, monthsOf, periods, share, short, slotName, slotsOf, startingPeriod,
+  addDays, byMonth, count, daysBetween, fold, modelName, money, monthsOf, periods, read, share, short, slotName, slotsOf, startingPeriod,
   CLIENTS, stackOf, ticks, toolsOf, view,
 } from "./usage";
 import type { Amount, ModelDay, Origin, Period, UsageData } from "./usage";
@@ -10,8 +10,8 @@ const day = fc.integer({ min: 0, max: 800 }).map((n) => addDays("2025-11-30", n)
 const amount = fc.integer({ min: 0, max: 5_000_000 });
 const days = fc.uniqueArray(fc.tuple(day, amount, amount, amount, amount), { selector: (entry) => entry[0], maxLength: 25 })
   .map((all) => all.map(([d, ...rest]) => [d, ...rest] as ModelDay));
-const MODELS = [["claude", "claude-opus-5-5"], ["claude", "claude-fable-5"], ["codex", "gpt-5.5"], ["codex", "gpt-6.3-astra"], ["antigravity", "gemini-4-neon"]];
-const usage = fc.tuple(fc.tuple(days, days, days, days, days), day).map(([lists, today]): UsageData => ({
+const MODELS = [["claude", "claude-opus-5-5"], ["claude", "claude-fable-5"], ["codex", "gpt-5.5"], ["codex", "gpt-6.3-astra"], ["antigravity", "gemini-4-neon"], ["new tool", "new-1"]];
+const usage = fc.tuple(fc.tuple(days, days, days, days, days, days), day).map(([lists, today]): UsageData => ({
   generatedAt: `${today}T12:00:00Z`,
   byModelDaily: MODELS.map(([client, model], i) => ({ client, model, days: lists[i] })),
 }));
@@ -52,6 +52,7 @@ describe("the figure", () => {
         expect(sum(row.slots)).toEqual({ cost: row.cost, tokens: row.tokens });
         expect(row.slots[row.first].tokens).toBeGreaterThan(0);
         expect(row.slots[row.last].tokens).toBeGreaterThan(0);
+        expect(row.days).toBeLessThanOrEqual(daysBetween(shown.slots[row.first].from, shown.slots[row.last].to));
       }
       expect(sum(shown.rows)).toEqual(shown.total);
       expect(sum(Object.values(shown.byClient))).toEqual(shown.total);
@@ -88,6 +89,28 @@ describe("the figure", () => {
 const known = (first: string, now: string): UsageData => ({
   generatedAt: `${now}T10:00:00Z`,
   byModelDaily: [{ client: "claude", model: "claude-opus-5-6", days: [[first, 1, 1, 0, 0], [now, 1, 1, 0, 0]] }],
+});
+
+it("leaves out what is damaged or hasn't happened yet, and nothing else", () => {
+  fc.assert(fc.property(usage, (data) => {
+    const today = data.generatedAt.slice(0, 10);
+    const bad = ["x", null, [1, 2], ["2026-13-45", 1, 1, 1, 1], ["2026-01-01", 1, 1, 1], ["2026-01-01", -5, 1, 1, 1], ["2026-01-01", NaN, 1, 1, 1]];
+    const damaged = [...data.byModelDaily.map((row) => ({ ...row, days: [...row.days, ...bad] })), null, "x", { client: "codex", model: "none" }];
+    const clean = read({ ...data, byModelDaily: damaged })!;
+    expect(clean.byModelDaily.filter((row) => row.model !== "none")).toEqual(
+      data.byModelDaily.map((row) => ({ ...row, days: row.days.filter(([day]) => day <= today) })));
+    for (const period of periods(clean)) expect(daysBetween(period.from, period.to)).toBeGreaterThan(0);
+  }));
+  for (const wrong of [null, "x", [], {}, { generatedAt: "yesterday", byModelDaily: [] }, { generatedAt: "2026-12-28T10:00:00Z" }]) expect(read(wrong)).toBeNull();
+});
+
+it("knows the one bar that is still growing: the slot that today falls in", () => {
+  fc.assert(fc.property(usage, stretch, fc.constantFrom(...ORIGINS), (data, period, origin) => {
+    const today = data.generatedAt.slice(0, 10);
+    const { slots, growing } = view(data, period, origin);
+    slots.forEach((slot, i) => expect(slot.from <= today && today <= slot.to).toBe(i === growing));
+    expect(growing === null).toBe(today < period.from || today > period.to);
+  }));
 });
 
 describe("the periods", () => {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import {
-  axisOf, byMonth, CLIENTS, count, fold, longDate, longDay, money, monthName, periods, share, short, slotName, span,
+  axisOf, byMonth, CLIENTS, count, fold, longDate, longDay, money, monthName, periods, read, share, short, slotName, span,
   stackOf, startingPeriod, ticks, toolsOf, view as viewOf,
 } from "../../lib/usage";
 import type { Amount, Client, Measure, Origin, Period, Row, UsageData, View } from "../../lib/usage";
@@ -13,7 +13,9 @@ const DATA_URL =
   "https://raw.githubusercontent.com/MaxGhenis/usage-data/main/usage.json";
 const REFRESH_MS = 5 * 60_000;
 
-const CLIENT_NAMES: Record<Client, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
+const CLIENT_NAMES: Record<Client, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity", other: "Other tools" };
+/** The same in the middle of a sentence. */
+const inText = (client: Client) => (client === "other" ? "other tools" : CLIENT_NAMES[client]);
 const listed = new Intl.ListFormat("en-US", { style: "long", type: "conjunction" });
 const MEASURES: [Measure, string][] = [["cost", "List price"], ["tokens", "Tokens"]];
 const ORIGINS: [Origin, string][] = [["all", "Everything"], ["human", "Sessions I started"], ["automated", "Automated"]];
@@ -52,7 +54,7 @@ function when(period: Period, today: string): string {
 }
 
 function Headline({ view, origin, today }: { view: View; origin: Origin; today: string }) {
-  const tools = listed.format(toolsOf(view).map((client) => CLIENT_NAMES[client]));
+  const tools = listed.format(toolsOf(view).map(inText));
   const who = {
     all: `${tools || "my agents"} worked through`,
     human: tools ? `the ${tools} sessions I started worked through` : "the sessions I started worked through",
@@ -63,10 +65,9 @@ function Headline({ view, origin, today }: { view: View; origin: Origin; today: 
       <h1>
         {when(view.period, today)}, {who} {count(view.total.tokens)} tokens{origin === "all" ? " for me" : ""}.
       </h1>
-      <p>
-        At list prices that comes to {money(view.total.cost)}. Most of my usage runs on flat subscriptions, which
-        cost a fraction of that.
-      </p>
+      {view.total.cost > 0 && (
+        <p>At list prices that comes to {money(view.total.cost)}. I pay a fraction of that, mostly for flat subscriptions.</p>
+      )}
     </header>
   );
 }
@@ -75,12 +76,13 @@ const pct = (part: number, whole: number) => `${(100 * part) / whole}%`;
 
 /**
  * Bars on the shared time axis. Heights are parts of one; levels stand on top of each other, and `use` underlines the
- * time between a model's first and last use.
+ * time between a model's first and last use. The bar of a slot that isn't over yet is lighter.
  */
-function Strip({ levels, height, use }: {
-  levels: { kind: Client | "other"; heights: number[] }[];
+function Strip({ levels, height, use, growing }: {
+  levels: { kind: Client; heights: number[] }[];
   height: number;
   use?: { first: number; last: number };
+  growing?: number | null;
 }) {
   const n = levels[0].heights.length;
   const gap = n > 60 ? 0.12 : n > 10 ? 0.18 : 0.5;
@@ -102,7 +104,7 @@ function Strip({ levels, height, use }: {
           top -= full;
           return (
             <rect
-              key={`${kind}${i}`} className={`u-${kind}`} rx={h > 3 ? 1.5 : 0}
+              key={`${kind}${i}`} className={`u-${kind}${i === growing ? " u-growing" : ""}`} rx={h > 3 ? 1.5 : 0}
               x={pct(i + gap / 2, n)} width={pct(1 - gap, n)} y={top} height={h}
             />
           );
@@ -147,35 +149,50 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
     );
   };
 
+  // What comes after the slot that is still growing hasn't happened yet, so nothing there can be picked.
+  const end = view.growing ?? n - 1;
   const under = (event: PointerEvent) => {
     const box = plot.current?.getBoundingClientRect();
     const i = box?.width ? Math.floor(((event.clientX - box.left) / box.width) * n) : -1;
-    return i >= 0 && i < n ? i : null;
+    return i >= 0 && i <= end ? i : null;
   };
-  // A mouse shows the slot it is over. A finger picks one, which stays until the next tap on it.
-  const move = (event: PointerEvent) => setAt(under(event));
+  // A mouse shows the slot it is over. A finger picks one by a tap, which stays until the next tap on it: a scroll that
+  // begins here ends in pointercancel or moves too far, and a tap on a button is for the button.
+  const touch = useRef<{ id: number; x: number; y: number } | null>(null);
+  const move = (event: PointerEvent) => { if (event.pointerType === "mouse") setAt(under(event)); };
   const down = (event: PointerEvent) => {
-    if (event.pointerType !== "mouse") setAt((now) => (now === under(event) ? null : under(event)));
+    const tap = event.pointerType !== "mouse" && event.isPrimary && !(event.target as Element).closest("button");
+    touch.current = tap ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+  };
+  const up = (event: PointerEvent) => {
+    const from = touch.current;
+    touch.current = null;
+    if (!from || from.id !== event.pointerId || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 10) return;
+    const i = under(event);
+    setAt((now) => (now === i ? null : i));
   };
   const lastUsed = Math.max(...view.rows.map((row) => row.last), 0);
   const press = (event: KeyboardEvent) => {
     const from = index ?? lastUsed + 1;
-    const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: n - 1 }[event.key];
+    const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: end }[event.key];
     if (event.key === "Escape") setAt(null);
     if (to === undefined) return;
     event.preventDefault();
-    setAt(Math.min(n - 1, Math.max(0, to)));
+    setAt(Math.min(end, Math.max(0, to)));
   };
   const slot = index === null ? null : view.slots[index];
-  const spoken = slot
-    ? `${slotName(slot)}: ${money(stackOf(view, index!).cost)}, ${count(stackOf(view, index!).tokens)} tokens`
-    : `The whole period: ${money(view.total.cost)}, ${count(view.total.tokens)} tokens`;
+  const named = slot && slotName(slot) + (index === view.growing ? " so far" : "");
   const axis = axisOf(view.slots);
   const whole = index === null ? view.total : stackOf(view, index);
+  const part = (client: Client) => share((index === null ? view.byClient[client] : view.bySlot[client][index])[measure], whole[measure]);
+  const parts = toolsOf(view).map((client) => `${CLIENT_NAMES[client]} ${part(client)}`).join(", ");
+  const spoken = `${named ?? "The whole period"}: ${money(whole.cost)}, ${count(whole.tokens)} tokens`
+    + (whole.tokens > 0 ? `. By ${measure === "cost" ? "list price" : "tokens"}: ${parts}` : "");
 
   return (
-    <div className="u-figure" 
-      onPointerMove={(event) => event.pointerType === "mouse" && move(event)} onPointerDown={down}
+    <div
+      className="u-figure" onPointerMove={move} onPointerDown={down} onPointerUp={up}
+      onPointerCancel={() => { touch.current = null; }}
       onPointerLeave={(event) => event.pointerType === "mouse" && setAt(null)}
     >
       <div className="u-band" aria-hidden="true">
@@ -185,7 +202,7 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
       </div>
 
       <div className="u-row u-axis">
-        <span className="u-name">{slot ? slotName(slot) : periodName(view.period)}</span>
+        <span className="u-name">{named ?? periodName(view.period)}</span>
         <div className="u-months" aria-hidden="true">
           {axis.map(({ slot: i, label }, m) => {
             const next = axis[m + 1]?.slot ?? n;
@@ -200,7 +217,7 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
 
       <div
         className="u-row u-total" role="slider" tabIndex={0} aria-label={`Usage by ${view.by}`}
-        aria-valuemin={0} aria-valuemax={n - 1} aria-valuenow={index ?? lastUsed} aria-valuetext={spoken}
+        aria-valuemin={0} aria-valuemax={end} aria-valuenow={index ?? lastUsed} aria-valuetext={spoken}
         onKeyDown={press} onBlur={() => setAt(null)}
       >
         <div className="u-name">
@@ -209,7 +226,7 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
             <span key={client} className="u-key">
               <i className={`u-dot u-${client}`} />
               {CLIENT_NAMES[client]}
-              <b>{share((index === null ? view.byClient[client] : view.bySlot[client][index])[measure], whole[measure]).replace("under ", "<")}</b>
+              <b>{part(client).replace("under ", "<")}</b>
             </span>
           ))}
         </div>
@@ -221,7 +238,7 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
           ))}
           <Strip
             levels={CLIENTS.map((client) => ({ kind: client, heights: view.bySlot[client].map((slot) => slot[measure] / top) }))}
-            height={236}
+            height={236} growing={view.growing}
           />
         </div>
         {amounts(view.total, (i) => stackOf(view, i))}
@@ -230,6 +247,9 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
       <div className="u-row u-axis u-share" aria-hidden="true">
         <span className="u-name">Each model</span>
         <span>Share of the {view.by}</span>
+        {view.growing !== null && stacked[view.growing] > 0 && (
+          <span className="u-note"><i />{view.by === "day" ? "Today" : "This week"} so far</span>
+        )}
       </div>
       <div role="list" aria-label="Models, in the order I first used them">
         {rows.map((row) => (
@@ -239,19 +259,16 @@ function Figure({ view, measure }: { view: View; measure: Measure }) {
             {amounts(row, (i) => row.slots[i])}
           </div>
         ))}
-        {others.length > 0 && !open && (
-          <div role="listitem" className="u-row u-model u-rest">
-            <button type="button" className="u-name" aria-expanded={false} onClick={() => setOpen(true)}>
-              {others.length} more models
+        {others.length > 0 && (
+          <div key="rest" role="listitem" className={`u-row u-model u-rest${open ? " u-open" : ""}`}>
+            <button type="button" className="u-name" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? "Show fewer models" : `${others.length} more models`}
             </button>
-            <Strip levels={[{ kind: "other", heights: shares(rest.slots) }]} height={32} />
-            {amounts(rest, (i) => rest.slots[i])}
+            {!open && <Strip levels={[{ kind: "other", heights: shares(rest.slots) }]} height={32} />}
+            {!open && amounts(rest, (i) => rest.slots[i])}
           </div>
         )}
       </div>
-      {open && others.length > 0 && (
-        <button type="button" className="u-less" onClick={() => setOpen(false)}>Show only the larger models</button>
-      )}
     </div>
   );
 }
@@ -263,29 +280,25 @@ function Told({ view, origin }: { view: View; origin: Origin }) {
   const started = view.byOrigin.human.cost;
   const automated = view.byOrigin.automated.cost;
   const long = view.days > 45;
+  const weeks = Math.max(1, Math.round(top.days / 7));
   return (
     <p className="u-told">
       {view.rows.length > 1 && (
         <>
           {top.name} did the most, {share(top.cost, view.total.cost)} of the total at list prices
-          {long && <>, over {countWeeks(top.last - top.first + 1, view.by)}</>}.{" "}
+          {long && <>, over {weeks} week{weeks === 1 ? "" : "s"}</>}.{" "}
         </>
       )}
       The busiest day was {longDay(view.busiest.day)}, at {money(view.busiest.cost)}.{" "}
       {origin === "all" && automated > 0 && (
         <>
-          I started or delegated the sessions behind {share(started, started + automated)}; pipelines, evals and
-          background agents ran the other {share(automated, started + automated)} by themselves.
+          The sessions I started or delegated made up {share(started, started + automated)} of the list price; pipelines,
+          evals and background agents made up the other {share(automated, started + automated)}.
         </>
       )}
     </p>
   );
 }
-
-const countWeeks = (slots: number, by: "day" | "week") => {
-  const weeks = by === "week" ? slots : Math.max(1, Math.round(slots / 7));
-  return `${weeks} week${weeks === 1 ? "" : "s"}`;
-};
 
 function Months({ data, period, origin }: { data: UsageData; period: Period; origin: Origin }) {
   const rows = byMonth(data, period, origin);
@@ -356,7 +369,7 @@ function About({ data }: { data: UsageData }) {
           {board && (
             <li>
               <a href={board.url}>Tokscale</a>
-              {board.rank?.allTime && <span>{ordinal(board.rank.allTime)} of {board.users?.toLocaleString("en-US")} all-time</span>}
+              {board.rank?.allTime && <span>{ordinal(board.rank.allTime)}{board.users ? ` of ${board.users.toLocaleString("en-US")}` : ""} all-time</span>}
             </li>
           )}
           <li><a href="https://straude.com/u/maxghenis">Straude</a></li>
@@ -371,6 +384,16 @@ function About({ data }: { data: UsageData }) {
 function ordinal(n: number) {
   const end = n % 100 > 10 && n % 100 < 14 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
   return `${n}${end}`;
+}
+
+/** Counts on by itself, also while the numbers don't load. */
+function Fresh({ since }: { since: string }) {
+  const [, again] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => again((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  return <span className="u-fresh">Updated {ago(since)}</span>;
 }
 
 export default function UsagePage() {
@@ -388,9 +411,12 @@ export default function UsagePage() {
           if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
           return answer.json();
         })
-        .then((fresh: UsageData) => {
+        .then((answer: unknown) => {
+          const fresh = read(answer);
+          if (!fresh) throw new Error("not usage.json");
           if (gone) return;
-          setData(fresh);
+          // An answer that was long on its way doesn't replace a newer one.
+          setData((now) => (now && now.generatedAt > fresh.generatedAt ? now : fresh));
           setFailed(false);
         })
         .catch(() => { if (!gone) setFailed(true); });
@@ -408,7 +434,9 @@ export default function UsagePage() {
   if (!data || !period || !view) {
     return (
       <div className="u-page u-wait" role="status">
-        {failed
+        {data
+          ? <p>No usage yet.</p>
+          : failed
           ? <p>The usage numbers didn&apos;t load. They live in <a href="https://github.com/MaxGhenis/usage-data">usage-data on GitHub</a>; this page tries again every five minutes.</p>
           : <p>Loading the usage numbers…</p>}
       </div>
@@ -424,7 +452,7 @@ export default function UsagePage() {
     <div className="u-page">
       <div className="u-top">
         <Choice label="Period" options={all.map((one) => [one.id, one.label])} value={period.id} onChange={choose} />
-        <span className="u-fresh">Updated {ago(data.generatedAt)}</span>
+        <Fresh since={data.generatedAt} />
       </div>
       <Headline view={view} origin={origin} today={today} />
       <div className="u-filters">
